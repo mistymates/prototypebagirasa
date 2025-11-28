@@ -1,0 +1,252 @@
+"use client"
+
+import type React from "react"
+
+import { useState } from "react"
+import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { AlertCircle, Loader2, CheckCircle2 } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+
+type UserRole = "donor" | "recipient" | "admin"
+
+export default function RegisterPage() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const initialRole = (searchParams.get("role") as UserRole) || "donor"
+
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState("")
+  const [success, setSuccess] = useState(false)
+  const [role, setRole] = useState<UserRole>(initialRole)
+  const [formData, setFormData] = useState({
+    fullName: "",
+    email: "",
+    phone: "",
+    password: "",
+    confirmPassword: "",
+    address: "",
+  })
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target
+    setFormData((prev) => ({ ...prev, [name]: value }))
+    setError("")
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError("")
+
+    // Validation
+    if (!formData.fullName || !formData.email || !formData.phone || !formData.password || !formData.address) {
+      setError("Semua field harus diisi")
+      return
+    }
+
+    if (formData.password.length < 8) {
+      setError("Password minimal 8 karakter")
+      return
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      setError("Password tidak cocok")
+      return
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(formData.email)) {
+      setError("Email tidak valid")
+      return
+    }
+
+    setIsLoading(true)
+
+    try {
+      // TODO: Implement actual registration with backend
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      setSuccess(true)
+
+      setTimeout(() => {
+        router.push("/login")
+      }, 2000)
+    } catch (err) {
+      setError("Pendaftaran gagal. Silakan coba lagi.")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  if (success) {
+    return (
+      <div className="min-h-screen bg-secondary flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md">
+          <Card>
+            <CardContent className="pt-12 text-center">
+              <CheckCircle2 className="w-16 h-16 text-primary mx-auto mb-4" />
+              <h2 className="text-2xl font-bold text-foreground mb-2">Selamat!</h2>
+              <p className="text-muted-foreground mb-6">
+                Akun Anda berhasil dibuat. Silakan tunggu, kami akan mengarahkan Anda ke halaman login...
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-secondary flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md">
+        <Card>
+          <CardHeader className="space-y-1">
+            <CardTitle className="text-2xl">Daftar di BagiRasa</CardTitle>
+            <CardDescription>Buat akun baru untuk bergabung dengan ekosistem donasi makanan</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {error && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+
+              {/* Role Selection */}
+              <div className="space-y-3">
+                <Label className="text-base font-semibold">Saya adalah:</Label>
+                <RadioGroup value={role} onValueChange={(value) => setRole(value as UserRole)}>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="donor" id="donor" />
+                    <Label htmlFor="donor" className="font-normal cursor-pointer">
+                      Donatur (pemberi makanan)
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="recipient" id="recipient" />
+                    <Label htmlFor="recipient" className="font-normal cursor-pointer">
+                      Penerima (pencari makanan)
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="admin" id="admin" />
+                    <Label htmlFor="admin" className="font-normal cursor-pointer">
+                      Admin (pengelola platform)
+                    </Label>
+                  </div>
+                </RadioGroup>
+              </div>
+
+              <div className="border-t pt-4 space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="fullName">Nama Lengkap</Label>
+                  <Input
+                    id="fullName"
+                    name="fullName"
+                    placeholder="Nama Anda"
+                    value={formData.fullName}
+                    onChange={handleChange}
+                    disabled={isLoading}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    placeholder="nama@contoh.com"
+                    value={formData.email}
+                    onChange={handleChange}
+                    disabled={isLoading}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Nomor Telepon</Label>
+                  <Input
+                    id="phone"
+                    name="phone"
+                    type="tel"
+                    placeholder="+62 812-3456-7890"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    disabled={isLoading}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="address">Alamat</Label>
+                  <Input
+                    id="address"
+                    name="address"
+                    placeholder="Jalan, Kota, Provinsi"
+                    value={formData.address}
+                    onChange={handleChange}
+                    disabled={isLoading}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password</Label>
+                  <Input
+                    id="password"
+                    name="password"
+                    type="password"
+                    placeholder="Minimal 8 karakter"
+                    value={formData.password}
+                    onChange={handleChange}
+                    disabled={isLoading}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="confirmPassword">Konfirmasi Password</Label>
+                  <Input
+                    id="confirmPassword"
+                    name="confirmPassword"
+                    type="password"
+                    placeholder="Ulangi password"
+                    value={formData.confirmPassword}
+                    onChange={handleChange}
+                    disabled={isLoading}
+                    required
+                  />
+                </div>
+              </div>
+
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Sedang Mendaftar...
+                  </>
+                ) : (
+                  "Daftar"
+                )}
+              </Button>
+
+              <div className="text-center text-sm text-muted-foreground">
+                Sudah punya akun?{" "}
+                <Link href="/login" className="text-primary hover:underline">
+                  Masuk di sini
+                </Link>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
+}
