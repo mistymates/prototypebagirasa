@@ -1,0 +1,63 @@
+import env from "../config/env.js"
+import { getSupabase, isSupabaseConfigured } from "../config/supabase.js"
+import { ApiError } from "./errorHandler.js"
+
+/**
+ * JWT Bearer (Supabase) jika ada token.
+ * Fallback dev headers hanya jika DEV_AUTH_BYPASS=true dan tidak ada Bearer valid.
+ */
+export async function authenticate(req, _res, next) {
+  try {
+    const authHeader = req.headers.authorization
+
+    if (authHeader?.startsWith("Bearer ")) {
+      const token = authHeader.slice(7)
+
+      if (token === "dev-token" && env.devAuthBypass) {
+        req.user = buildDevUser(req)
+        return next()
+      }
+
+      if (!isSupabaseConfigured()) {
+        throw new ApiError(503, "Supabase belum dikonfigurasi")
+      }
+
+      const supabase = getSupabase()
+      const { data, error } = await supabase.auth.getUser(token)
+      if (error || !data.user) {
+        throw new ApiError(401, "Token tidak valid")
+      }
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", data.user.id)
+        .single()
+
+      req.user = {
+        id: data.user.id,
+        email: data.user.email,
+        role: profile?.role || data.user.user_metadata?.role || "donor",
+        profile,
+      }
+      return next()
+    }
+
+    if (env.devAuthBypass) {
+      req.user = buildDevUser(req)
+      return next()
+    }
+
+    throw new ApiError(401, "Token autentikasi diperlukan")
+  } catch (err) {
+    next(err)
+  }
+}
+
+function buildDevUser(req) {
+  return {
+    id: req.headers["x-dev-user-id"] || env.devDefaultUserId,
+    role: req.headers["x-dev-role"] || env.devDefaultRole,
+    email: "dev@bagirasa.local",
+  }
+}

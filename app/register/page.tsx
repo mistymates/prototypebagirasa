@@ -12,18 +12,21 @@ import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { AlertCircle, Loader2, CheckCircle2 } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { signUpWithEmail, redirectPathForRole } from "@/lib/auth/session"
+import { isSupabaseConfigured } from "@/lib/supabase/client"
 
-type UserRole = "donor" | "recipient" | "admin"
+type PublicRole = "donor" | "recipient"
 
 export default function RegisterPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const initialRole = (searchParams.get("role") as UserRole) || "donor"
+  const rawRole = searchParams.get("role")
+  const initialRole: PublicRole = rawRole === "recipient" ? "recipient" : "donor"
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
-  const [role, setRole] = useState<UserRole>(initialRole)
+  const [role, setRole] = useState<PublicRole>(initialRole)
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -68,15 +71,29 @@ export default function RegisterPage() {
     setIsLoading(true)
 
     try {
-      // TODO: Implement actual registration with backend
-      await new Promise((resolve) => setTimeout(resolve, 1500))
+      if (!isSupabaseConfigured) {
+        setError("Supabase belum dikonfigurasi. Tambahkan NEXT_PUBLIC_SUPABASE_URL di .env.local")
+        return
+      }
+
+      const result = await signUpWithEmail({
+        email: formData.email,
+        password: formData.password,
+        fullName: formData.fullName,
+        phone: formData.phone,
+        address: formData.address,
+        role,
+      })
+
       setSuccess(true)
 
-      setTimeout(() => {
-        router.push("/login")
-      }, 2000)
+      if (result.session) {
+        setTimeout(() => router.push(redirectPathForRole(role)), 1500)
+      } else {
+        setTimeout(() => router.push("/login"), 2000)
+      }
     } catch (err) {
-      setError("Pendaftaran gagal. Silakan coba lagi.")
+      setError(err instanceof Error ? err.message : "Pendaftaran gagal. Silakan coba lagi.")
     } finally {
       setIsLoading(false)
     }
@@ -120,7 +137,7 @@ export default function RegisterPage() {
               {/* Role Selection */}
               <div className="space-y-3">
                 <Label className="text-base font-semibold">Saya adalah:</Label>
-                <RadioGroup value={role} onValueChange={(value) => setRole(value as UserRole)}>
+                <RadioGroup value={role} onValueChange={(value) => setRole(value as PublicRole)}>
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="donor" id="donor" />
                     <Label htmlFor="donor" className="font-normal cursor-pointer">
@@ -131,12 +148,6 @@ export default function RegisterPage() {
                     <RadioGroupItem value="recipient" id="recipient" />
                     <Label htmlFor="recipient" className="font-normal cursor-pointer">
                       Penerima (pencari makanan)
-                    </Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="admin" id="admin" />
-                    <Label htmlFor="admin" className="font-normal cursor-pointer">
-                      Admin (pengelola platform)
                     </Label>
                   </div>
                 </RadioGroup>

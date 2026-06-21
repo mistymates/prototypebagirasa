@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { AlertCircle, Loader2 } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { signInWithEmail, redirectPathForRole } from "@/lib/auth/session"
+import { isSupabaseConfigured } from "@/lib/supabase/client"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -32,25 +34,16 @@ export default function LoginPage() {
     setIsLoading(true)
 
     try {
-      // TODO: Implement actual login with backend
       if (!formData.email || !formData.password) {
         setError("Email dan password harus diisi")
         return
       }
 
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-
-      // Mock redirect based on email domain for demo
-      if (formData.email.includes("admin")) {
-        router.push("/admin/dashboard")
-      } else if (formData.email.includes("recipient")) {
-        router.push("/recipient/dashboard")
-      } else {
-        router.push("/donor/dashboard")
-      }
+      const { profile } = await signInWithEmail(formData.email, formData.password)
+      router.refresh()
+      router.push(redirectPathForRole(profile.role))
     } catch (err) {
-      setError("Login gagal. Silakan cek email dan password Anda.")
+      setError(err instanceof Error ? err.message : "Login gagal. Silakan cek email dan password Anda.")
     } finally {
       setIsLoading(false)
     }
@@ -134,10 +127,16 @@ export default function LoginPage() {
 
               {/* Demo Info */}
               <div className="mt-6 p-3 bg-secondary rounded-md text-xs text-muted-foreground space-y-1">
-                <p className="font-semibold">Demo Akun:</p>
-                <p>Donor: donor@demo.com / password</p>
-                <p>Recipient: recipient@demo.com / password</p>
-                <p>Admin: admin@demo.com / password</p>
+                <p className="font-semibold">
+                  {isSupabaseConfigured ? "Login via Supabase Auth" : "Mode demo (tanpa Supabase):"}
+                </p>
+                {!isSupabaseConfigured && (
+                  <>
+                    <p>Donor: donor@demo.com</p>
+                    <p>Recipient: recipient@demo.com</p>
+                    <p>Admin: admin@demo.com</p>
+                  </>
+                )}
               </div>
             </form>
           </CardContent>

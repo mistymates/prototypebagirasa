@@ -1,48 +1,109 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { Navbar } from "@/components/navbar"
+import { useDonations } from "@/lib/hooks/use-donations"
+import { useAuth } from "@/lib/hooks/use-auth"
+import { adminApi } from "@/lib/api/admin"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import Link from "next/link"
-import { Users, AlertCircle, CheckCircle2, Clock } from "lucide-react"
+import { Users, AlertCircle, CheckCircle2, Clock, MapPin, Loader2 } from "lucide-react"
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts"
 
 export default function AdminDashboard() {
+  const { userName } = useAuth()
+  const { pending, verified, rejected, ready, error } = useDonations("admin")
+  const [summary, setSummary] = useState({
+    totalUsers: 0,
+    totalDonations: 0,
+    donationsPending: 0,
+    donationsVerified: 0,
+    donationsRejected: 0,
+  })
+  const [chartData, setChartData] = useState<{ name: string; donations: number; verified?: number }[]>([])
+  const [geocoding, setGeocoding] = useState(false)
+  const [geocodeResult, setGeocodeResult] = useState<string | null>(null)
+
+  useEffect(() => {
+    adminApi
+      .getDashboard()
+      .then((res) => {
+        setSummary(res.data.data.summary as typeof summary)
+        const charts = res.data.data.chartData as { name: string; donations: number; verified?: number }[]
+        if (charts?.length) setChartData(charts)
+      })
+      .catch(() => {
+        /* tetap pakai data donasi dari hook */
+      })
+  }, [])
+
   const stats = [
-    { label: "Total Pengguna", value: "1,234", icon: Users, color: "text-blue-600" },
-    { label: "Donasi Pending", value: "12", icon: Clock, color: "text-amber-600" },
-    { label: "Donasi Verifikasi", value: "156", icon: CheckCircle2, color: "text-green-600" },
-    { label: "Alert", value: "3", icon: AlertCircle, color: "text-red-600" },
+    { label: "Total Pengguna", value: String(summary.totalUsers), icon: Users, color: "text-blue-600" },
+    { label: "Donasi Pending", value: String(pending.length), icon: Clock, color: "text-amber-600" },
+    { label: "Donasi Terverifikasi", value: String(verified.length), icon: CheckCircle2, color: "text-green-600" },
+    { label: "Donasi Ditolak", value: String(rejected.length), icon: AlertCircle, color: "text-red-600" },
   ]
 
-  const chartData = [
-    { name: "Jan", donations: 45, users: 120 },
-    { name: "Feb", donations: 52, users: 145 },
-    { name: "Mar", donations: 48, users: 165 },
-    { name: "Apr", donations: 61, users: 200 },
-    { name: "May", donations: 55, users: 220 },
-    { name: "Jun", donations: 67, users: 250 },
-  ]
+  const pendingVerifications = pending.map((d) => ({
+    id: d.id,
+    donor: d.donor,
+    food: d.foodName,
+    qty: d.quantity,
+    time: d.submittedDate,
+  }))
 
-  const pendingVerifications = [
-    { id: 1, donor: "Restoran ABC", food: "Nasi Goreng", qty: "20 porsi", time: "1 jam lalu" },
-    { id: 2, donor: "Katering XYZ", food: "Soto Ayam", qty: "30 porsi", time: "2 jam lalu" },
-    { id: 3, donor: "Toko Roti 123", food: "Roti Tawar", qty: "50 biji", time: "3 jam lalu" },
-  ]
+  const userChartData = chartData.map((c) => ({
+    name: c.name,
+    users: c.verified ?? 0,
+    donations: c.donations,
+  }))
 
   return (
     <>
-      <Navbar userRole="admin" userName="Admin Panel" />
+      <Navbar userRole="admin" />
       <div className="min-h-screen bg-secondary">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-foreground">Admin Dashboard</h1>
-            <p className="text-muted-foreground">Kelola platform BagiRasa secara keseluruhan</p>
+          <div className="flex items-start justify-between mb-8">
+            <div>
+              <h1 className="text-3xl font-bold text-foreground">Admin Dashboard</h1>
+              <p className="text-muted-foreground">
+                Halo, {userName}! Kelola platform BagiRasa
+              </p>
+              {error && <p className="text-sm text-amber-600 mt-1">{error}</p>}
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={geocoding}
+                onClick={async () => {
+                  setGeocoding(true)
+                  setGeocodeResult(null)
+                  try {
+                    const res = await adminApi.geocodeDonations()
+                    const { geocoded, total } = res.data.data
+                    setGeocodeResult(`Berhasil: ${geocoded} dari ${total} donasi diperbarui koordinatnya`)
+                  } catch {
+                    setGeocodeResult("Gagal melakukan geocoding")
+                  } finally {
+                    setGeocoding(false)
+                  }
+                }}
+              >
+                {geocoding ? (
+                  <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />Memproses...</>
+                ) : (
+                  <><MapPin className="w-3.5 h-3.5 mr-1.5" />Sinkronisasi Koordinat Peta</>
+                )}
+              </Button>
+              {geocodeResult && (
+                <p className="text-xs text-muted-foreground">{geocodeResult}</p>
+              )}
+            </div>
           </div>
 
-          {/* Stats Grid */}
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             {stats.map((stat, idx) => {
               const Icon = stat.icon
@@ -52,7 +113,9 @@ export default function AdminDashboard() {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-sm text-muted-foreground">{stat.label}</p>
-                        <p className="text-2xl font-bold text-foreground mt-1">{stat.value}</p>
+                        <p className="text-2xl font-bold text-foreground mt-1">
+                          {!ready && stat.label.includes("Donasi") ? "…" : stat.value}
+                        </p>
                       </div>
                       <Icon className={`w-8 h-8 ${stat.color} opacity-20`} />
                     </div>
@@ -62,44 +125,51 @@ export default function AdminDashboard() {
             })}
           </div>
 
-          {/* Charts Section */}
           <div className="grid lg:grid-cols-2 gap-6 mb-8">
             <Card>
               <CardHeader>
-                <CardTitle>Donasi Bulanan</CardTitle>
+                <CardTitle>Donasi per Bulan</CardTitle>
+                <CardDescription>Data dari Supabase</CardDescription>
               </CardHeader>
               <CardContent>
-                <ResponsiveContainer width="100%" height={250}>
-                  <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <Tooltip />
-                    <Line type="monotone" dataKey="donations" stroke="#10b981" />
-                  </LineChart>
-                </ResponsiveContainer>
+                {chartData.length === 0 ? (
+                  <p className="text-center py-16 text-muted-foreground text-sm">Belum ada data donasi</p>
+                ) : (
+                  <ResponsiveContainer width="100%" height={250}>
+                    <LineChart data={chartData}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" />
+                      <YAxis allowDecimals={false} />
+                      <Tooltip />
+                      <Line type="monotone" dataKey="donations" stroke="#10b981" name="Total" />
+                    </LineChart>
+                  </ResponsiveContainer>
+                )}
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader>
-                <CardTitle>Pertumbuhan Pengguna</CardTitle>
+                <CardTitle>Donasi Terverifikasi</CardTitle>
               </CardHeader>
               <CardContent>
-                <ResponsiveContainer width="100%" height={250}>
-                  <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <Tooltip />
-                    <Bar dataKey="users" fill="#10b981" />
-                  </BarChart>
-                </ResponsiveContainer>
+                {userChartData.length === 0 ? (
+                  <p className="text-center py-16 text-muted-foreground text-sm">Belum ada data</p>
+                ) : (
+                  <ResponsiveContainer width="100%" height={250}>
+                    <BarChart data={userChartData}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" />
+                      <YAxis allowDecimals={false} />
+                      <Tooltip />
+                      <Bar dataKey="donations" fill="#10b981" name="Donasi" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
               </CardContent>
             </Card>
           </div>
 
-          {/* Management Tabs */}
           <Tabs defaultValue="pending" className="w-full">
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="pending">Pending</TabsTrigger>
@@ -108,42 +178,47 @@ export default function AdminDashboard() {
               <TabsTrigger value="reports">Laporan</TabsTrigger>
             </TabsList>
 
-            {/* Pending Verifications */}
             <TabsContent value="pending">
               <Card>
                 <CardHeader>
                   <CardTitle>Donasi Menunggu Verifikasi</CardTitle>
-                  <CardDescription>{pendingVerifications.length} donasi menunggu untuk diverifikasi</CardDescription>
+                  <CardDescription>{pendingVerifications.length} donasi menunggu</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-3">
-                    {pendingVerifications.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between p-4 border rounded-lg hover:bg-secondary transition"
-                      >
-                        <div className="flex-1">
-                          <h4 className="font-semibold text-foreground">{item.donor}</h4>
-                          <p className="text-sm text-muted-foreground">
-                            {item.food} • {item.qty}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-1">{item.time}</p>
+                  {!ready ? (
+                    <p className="text-muted-foreground text-sm">Memuat...</p>
+                  ) : pendingVerifications.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">Tidak ada donasi pending</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {pendingVerifications.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between p-4 border rounded-lg hover:bg-secondary transition"
+                        >
+                          <div className="flex-1">
+                            <h4 className="font-semibold text-foreground">{item.donor}</h4>
+                            <p className="text-sm text-muted-foreground">
+                              {item.food} • {item.qty}
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">{item.time}</p>
+                          </div>
+                          <Link href="/admin/verifikasi">
+                            <Button size="sm">Verifikasi</Button>
+                          </Link>
                         </div>
-                        <Link href={`/admin/verifikasi/${item.id}`}>
-                          <Button size="sm">Verifikasi</Button>
-                        </Link>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>
 
-            {/* User Management */}
             <TabsContent value="users">
               <Card>
                 <CardHeader>
                   <CardTitle>Manajemen Pengguna</CardTitle>
+                  <CardDescription>{summary.totalUsers} pengguna terdaftar</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <Link href="/admin/pengguna">
@@ -153,7 +228,6 @@ export default function AdminDashboard() {
               </Card>
             </TabsContent>
 
-            {/* Distribution */}
             <TabsContent value="distribution">
               <Card>
                 <CardHeader>
@@ -167,7 +241,6 @@ export default function AdminDashboard() {
               </Card>
             </TabsContent>
 
-            {/* Reports */}
             <TabsContent value="reports">
               <Card>
                 <CardHeader>

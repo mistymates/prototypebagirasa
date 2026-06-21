@@ -1,13 +1,13 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { Navbar } from "@/components/navbar"
+import { adminApi } from "@/lib/api/admin"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   BarChart,
   Bar,
-  LineChart,
-  Line,
   PieChart,
   Pie,
   Cell,
@@ -15,37 +15,72 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
 } from "recharts"
 import { Download, Calendar } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
-export default function ReportsPage() {
-  const donationTrendData = [
-    { month: "Sep", donations: 45, recipients: 120 },
-    { month: "Oct", donations: 52, recipients: 145 },
-    { month: "Nov", donations: 48, recipients: 165 },
-    { month: "Dec", donations: 61, recipients: 200 },
-  ]
+interface ReportData {
+  summary?: {
+    totalDonations?: number
+    verified?: number
+    pending?: number
+    rejected?: number
+    deliveredDistributions?: number
+  }
+  chartData?: { name: string; value: number }[]
+  categoryBreakdown?: { name: string; value: number }[]
+  topDonors?: { name: string; donations: number }[]
+}
 
-  const categoryData = [
-    { name: "Masakan", value: 45, color: "#10b981" },
-    { name: "Mentah", value: 20, color: "#3b82f6" },
-    { name: "Kemasan", value: 18, color: "#f59e0b" },
-    { name: "Beku", value: 17, color: "#ef4444" },
-  ]
+export default function ReportsPage() {
+  const [reportData, setReportData] = useState<ReportData | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    adminApi
+      .getReports()
+      .then((res) => setReportData(res.data.data as ReportData))
+      .catch(() => setReportData(null))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const colors = ["#10b981", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6"]
+
+  const statusChartData = (reportData?.chartData ?? []).map((c, i) => ({
+    ...c,
+    color: colors[i % colors.length],
+  }))
+
+  const categoryData = (reportData?.categoryBreakdown ?? []).map((c, i) => ({
+    ...c,
+    color: colors[i % colors.length],
+  }))
+
+  const topDonors = reportData?.topDonors ?? []
 
   const stats = [
-    { label: "Total Donasi", value: "206", change: "+15% dari bulan lalu" },
-    { label: "Total Penerima", value: "630", change: "+22% dari bulan lalu" },
-    { label: "Makanan Terselamatkan", value: "3.2 Ton", change: "+28% dari bulan lalu" },
-    { label: "Rata-rata Rating", value: "4.7/5", change: "+0.2 dari bulan lalu" },
+    {
+      label: "Total Donasi",
+      value: loading ? "…" : String(reportData?.summary?.totalDonations ?? 0),
+    },
+    {
+      label: "Terverifikasi",
+      value: loading ? "…" : String(reportData?.summary?.verified ?? 0),
+    },
+    {
+      label: "Distribusi Terkirim",
+      value: loading ? "…" : String(reportData?.summary?.deliveredDistributions ?? 0),
+    },
+    {
+      label: "Donasi Ditolak",
+      value: loading ? "…" : String(reportData?.summary?.rejected ?? 0),
+    },
   ]
 
   return (
     <>
-      <Navbar userRole="admin" userName="Admin Panel" />
+      <Navbar userRole="admin" />
       <div className="min-h-screen bg-secondary">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Header */}
@@ -82,59 +117,45 @@ export default function ReportsPage() {
                 <CardContent className="pt-6">
                   <p className="text-sm text-muted-foreground">{stat.label}</p>
                   <p className="text-2xl font-bold text-foreground mt-1">{stat.value}</p>
-                  <p className="text-xs text-primary mt-2">{stat.change}</p>
                 </CardContent>
               </Card>
             ))}
           </div>
 
           {/* Charts */}
-          <Tabs defaultValue="trends" className="w-full">
+          <Tabs defaultValue="status" className="w-full">
             <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="trends">Tren</TabsTrigger>
+              <TabsTrigger value="status">Status Donasi</TabsTrigger>
               <TabsTrigger value="category">Kategori</TabsTrigger>
               <TabsTrigger value="detailed">Detail</TabsTrigger>
             </TabsList>
 
-            {/* Trends Tab */}
-            <TabsContent value="trends">
-              <div className="grid lg:grid-cols-2 gap-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Tren Donasi Bulanan</CardTitle>
-                  </CardHeader>
-                  <CardContent>
+            {/* Status Tab */}
+            <TabsContent value="status">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Distribusi Status Donasi</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {statusChartData.length === 0 ? (
+                    <p className="text-center py-16 text-muted-foreground text-sm">Belum ada data donasi</p>
+                  ) : (
                     <ResponsiveContainer width="100%" height={300}>
-                      <LineChart data={donationTrendData}>
+                      <BarChart data={statusChartData}>
                         <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="month" />
-                        <YAxis />
+                        <XAxis dataKey="name" />
+                        <YAxis allowDecimals={false} />
                         <Tooltip />
-                        <Legend />
-                        <Line type="monotone" dataKey="donations" stroke="#10b981" />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Pertumbuhan Penerima</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={donationTrendData}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="month" />
-                        <YAxis />
-                        <Tooltip />
-                        <Legend />
-                        <Bar dataKey="recipients" fill="#10b981" />
+                        <Bar dataKey="value" name="Jumlah">
+                          {statusChartData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Bar>
                       </BarChart>
                     </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-              </div>
+                  )}
+                </CardContent>
+              </Card>
             </TabsContent>
 
             {/* Category Tab */}
@@ -144,84 +165,58 @@ export default function ReportsPage() {
                   <CardTitle>Distribusi Donasi Berdasarkan Kategori</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <ResponsiveContainer width="100%" height={400}>
-                    <PieChart>
-                      <Pie
-                        data={categoryData}
-                        cx="50%"
-                        cy="50%"
-                        labelLine={false}
-                        label={({ name, value }) => `${name}: ${value}`}
-                        outerRadius={120}
-                        fill="#8884d8"
-                        dataKey="value"
-                      >
-                        {categoryData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  {categoryData.length === 0 ? (
+                    <p className="text-center py-16 text-muted-foreground text-sm">Belum ada data kategori</p>
+                  ) : (
+                    <ResponsiveContainer width="100%" height={400}>
+                      <PieChart>
+                        <Pie
+                          data={categoryData}
+                          cx="50%"
+                          cy="50%"
+                          labelLine={false}
+                          label={({ name, value }) => `${name}: ${value}`}
+                          outerRadius={120}
+                          fill="#8884d8"
+                          dataKey="value"
+                        >
+                          {categoryData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>
 
             {/* Detailed Tab */}
             <TabsContent value="detailed" className="space-y-4">
-              <div className="grid md:grid-cols-2 gap-4">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Top Donatur</CardTitle>
-                    <CardDescription>Donatur dengan kontribusi terbanyak</CardDescription>
-                  </CardHeader>
-                  <CardContent>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Top Donatur</CardTitle>
+                  <CardDescription>Donatur dengan kontribusi terbanyak</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {topDonors.length === 0 ? (
+                    <p className="text-center py-8 text-muted-foreground text-sm">Belum ada data donatur</p>
+                  ) : (
                     <div className="space-y-3">
-                      {[
-                        { name: "Restoran Mak Cik", donations: 24, amount: "320 porsi" },
-                        { name: "Dapur Bersama", donations: 18, amount: "280 porsi" },
-                        { name: "Bakery Roti Asli", donations: 12, amount: "150 kg" },
-                        { name: "Toko Buah Segar", donations: 8, amount: "120 kg" },
-                      ].map((donor, idx) => (
+                      {topDonors.map((donor, idx) => (
                         <div key={idx} className="flex items-center justify-between p-2 border-b">
                           <div>
                             <p className="font-medium text-foreground">{donor.name}</p>
                             <p className="text-xs text-muted-foreground">{donor.donations} donasi</p>
                           </div>
-                          <p className="font-semibold text-primary">{donor.amount}</p>
+                          <span className="text-xs font-semibold text-primary">#{idx + 1}</span>
                         </div>
                       ))}
                     </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Kota Dengan Donasi Terbanyak</CardTitle>
-                    <CardDescription>Distribusi geografis donasi</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      {[
-                        { city: "Jakarta Pusat", donations: 45, percentage: 35 },
-                        { city: "Jakarta Timur", donations: 32, percentage: 25 },
-                        { city: "Jakarta Selatan", donations: 28, percentage: 22 },
-                        { city: "Jakarta Barat", donations: 24, percentage: 18 },
-                      ].map((location, idx) => (
-                        <div key={idx}>
-                          <div className="flex items-center justify-between mb-1">
-                            <p className="font-medium text-foreground text-sm">{location.city}</p>
-                            <p className="text-xs font-semibold text-primary">{location.percentage}%</p>
-                          </div>
-                          <div className="w-full bg-secondary rounded-full h-2">
-                            <div className="bg-primary h-2 rounded-full" style={{ width: `${location.percentage}%` }} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
+                  )}
+                </CardContent>
+              </Card>
             </TabsContent>
           </Tabs>
         </div>

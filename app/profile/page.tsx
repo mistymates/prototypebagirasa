@@ -1,24 +1,35 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { getStoredProfile, saveSession, getStoredToken } from "@/lib/auth/session"
+import { useAuth } from "@/lib/hooks/use-auth"
+import { authApi } from "@/lib/api/auth"
+import { getSupabaseClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Navbar } from "@/components/navbar"
-import { ArrowLeft, User, Lock, Bell, MapPin } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { AlertCircle, CheckCircle2, ArrowLeft, User, Lock, Bell, MapPin, Loader2 } from "lucide-react"
 import Link from "next/link"
 
 export default function ProfilePage() {
+  const { userRole } = useAuth()
   const [isEditing, setIsEditing] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [profileMsg, setProfileMsg] = useState<{ type: "error" | "success"; text: string } | null>(null)
+  const [passwordMsg, setPasswordMsg] = useState<{ type: "error" | "success"; text: string } | null>(null)
+  const [isChangingPassword, setIsChangingPassword] = useState(false)
+
   const [profileData, setProfileData] = useState({
-    fullName: "John Doe",
-    email: "john@example.com",
-    phone: "+62 812-3456-7890",
-    address: "Jl. Merdeka No. 123, Jakarta",
-    city: "Jakarta",
-    province: "DKI Jakarta",
+    fullName: "",
+    email: "",
+    phone: "",
+    address: "",
+    city: "",
+    province: "",
   })
 
   const [passwordData, setPasswordData] = useState({
@@ -27,12 +38,106 @@ export default function ProfilePage() {
     confirmPassword: "",
   })
 
+  useEffect(() => {
+    const p = getStoredProfile()
+    if (p) {
+      setProfileData({
+        fullName: p.full_name || "",
+        email: p.email || "",
+        phone: p.phone || "",
+        address: p.address || "",
+        city: p.city || "",
+        province: p.province || "",
+      })
+    }
+  }, [])
+
+  const handleSaveProfile = async () => {
+    setIsSaving(true)
+    setProfileMsg(null)
+    try {
+      await authApi.updateMe({
+        fullName: profileData.fullName,
+        phone: profileData.phone,
+        address: profileData.address,
+        city: profileData.city,
+        province: profileData.province,
+      })
+      const token = getStoredToken()
+      const stored = getStoredProfile()
+      if (token && stored) {
+        saveSession(token, {
+          ...stored,
+          full_name: profileData.fullName,
+          phone: profileData.phone || undefined,
+          address: profileData.address || undefined,
+          city: profileData.city || undefined,
+          province: profileData.province || undefined,
+        })
+      }
+      setProfileMsg({ type: "success", text: "Profil berhasil disimpan" })
+      setIsEditing(false)
+    } catch (err) {
+      setProfileMsg({ type: "error", text: err instanceof Error ? err.message : "Gagal menyimpan profil" })
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleChangePassword = async () => {
+    setPasswordMsg(null)
+
+    if (!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword) {
+      setPasswordMsg({ type: "error", text: "Semua field password harus diisi" })
+      return
+    }
+    if (passwordData.newPassword.length < 8) {
+      setPasswordMsg({ type: "error", text: "Password baru minimal 8 karakter" })
+      return
+    }
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      setPasswordMsg({ type: "error", text: "Konfirmasi password tidak cocok" })
+      return
+    }
+
+    setIsChangingPassword(true)
+    try {
+      const supabase = getSupabaseClient()
+      if (!supabase) throw new Error("Layanan autentikasi tidak tersedia")
+
+      const stored = getStoredProfile()
+      if (!stored?.email) throw new Error("Email tidak ditemukan")
+
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: stored.email,
+        password: passwordData.currentPassword,
+      })
+      if (signInError) {
+        setPasswordMsg({ type: "error", text: "Password saat ini salah" })
+        return
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({ password: passwordData.newPassword })
+      if (updateError) throw new Error(updateError.message)
+
+      setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" })
+      setPasswordMsg({ type: "success", text: "Password berhasil diubah" })
+    } catch (err) {
+      setPasswordMsg({ type: "error", text: err instanceof Error ? err.message : "Gagal mengubah password" })
+    } finally {
+      setIsChangingPassword(false)
+    }
+  }
+
+  const dashboardHref =
+    userRole === "admin" ? "/admin/dashboard" : userRole === "recipient" ? "/recipient/dashboard" : "/donor/dashboard"
+
   return (
     <>
-      <Navbar userRole="donor" userName="John Doe" />
+      <Navbar userRole={userRole} />
       <div className="min-h-screen bg-secondary py-8">
         <div className="max-w-2xl mx-auto px-4">
-          <Link href="/donor/dashboard" className="inline-flex items-center gap-2 text-primary hover:underline mb-6">
+          <Link href={dashboardHref} className="inline-flex items-center gap-2 text-primary hover:underline mb-6">
             <ArrowLeft className="w-4 h-4" />
             Kembali
           </Link>
@@ -67,6 +172,17 @@ export default function ProfilePage() {
                     <CardDescription>Update informasi pribadi Anda</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6">
+                    {profileMsg && (
+                      <Alert variant={profileMsg.type === "error" ? "destructive" : "default"}>
+                        {profileMsg.type === "error" ? (
+                          <AlertCircle className="h-4 w-4" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4" />
+                        )}
+                        <AlertDescription>{profileMsg.text}</AlertDescription>
+                      </Alert>
+                    )}
+
                     <div className="grid md:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label htmlFor="fullName">Nama Lengkap</Label>
@@ -74,7 +190,7 @@ export default function ProfilePage() {
                           id="fullName"
                           value={profileData.fullName}
                           onChange={(e) => setProfileData({ ...profileData, fullName: e.target.value })}
-                          disabled={!isEditing}
+                          disabled={!isEditing || isSaving}
                         />
                       </div>
                       <div className="space-y-2">
@@ -88,7 +204,7 @@ export default function ProfilePage() {
                           id="phone"
                           value={profileData.phone}
                           onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
-                          disabled={!isEditing}
+                          disabled={!isEditing || isSaving}
                         />
                       </div>
                       <div className="space-y-2">
@@ -97,7 +213,7 @@ export default function ProfilePage() {
                           id="city"
                           value={profileData.city}
                           onChange={(e) => setProfileData({ ...profileData, city: e.target.value })}
-                          disabled={!isEditing}
+                          disabled={!isEditing || isSaving}
                         />
                       </div>
                     </div>
@@ -111,7 +227,7 @@ export default function ProfilePage() {
                         id="address"
                         value={profileData.address}
                         onChange={(e) => setProfileData({ ...profileData, address: e.target.value })}
-                        disabled={!isEditing}
+                        disabled={!isEditing || isSaving}
                         placeholder="Jalan, Nomor, RT/RW"
                       />
                     </div>
@@ -119,8 +235,24 @@ export default function ProfilePage() {
                     <div className="pt-4">
                       {isEditing ? (
                         <div className="flex gap-3">
-                          <Button onClick={() => setIsEditing(false)}>Simpan Perubahan</Button>
-                          <Button variant="outline" onClick={() => setIsEditing(false)}>
+                          <Button onClick={handleSaveProfile} disabled={isSaving}>
+                            {isSaving ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Menyimpan...
+                              </>
+                            ) : (
+                              "Simpan Perubahan"
+                            )}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              setIsEditing(false)
+                              setProfileMsg(null)
+                            }}
+                            disabled={isSaving}
+                          >
                             Batal
                           </Button>
                         </div>
@@ -140,6 +272,17 @@ export default function ProfilePage() {
                     <CardDescription>Kelola password dan pengaturan keamanan</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
+                    {passwordMsg && (
+                      <Alert variant={passwordMsg.type === "error" ? "destructive" : "default"}>
+                        {passwordMsg.type === "error" ? (
+                          <AlertCircle className="h-4 w-4" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4" />
+                        )}
+                        <AlertDescription>{passwordMsg.text}</AlertDescription>
+                      </Alert>
+                    )}
+
                     <div className="space-y-2">
                       <Label htmlFor="currentPassword">Password Saat Ini</Label>
                       <Input
@@ -148,6 +291,7 @@ export default function ProfilePage() {
                         placeholder="••••••••"
                         value={passwordData.currentPassword}
                         onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+                        disabled={isChangingPassword}
                       />
                     </div>
 
@@ -159,6 +303,7 @@ export default function ProfilePage() {
                         placeholder="••••••••"
                         value={passwordData.newPassword}
                         onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
+                        disabled={isChangingPassword}
                       />
                     </div>
 
@@ -170,10 +315,20 @@ export default function ProfilePage() {
                         placeholder="••••••••"
                         value={passwordData.confirmPassword}
                         onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
+                        disabled={isChangingPassword}
                       />
                     </div>
 
-                    <Button className="w-full">Ubah Password</Button>
+                    <Button className="w-full" onClick={handleChangePassword} disabled={isChangingPassword}>
+                      {isChangingPassword ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Mengubah Password...
+                        </>
+                      ) : (
+                        "Ubah Password"
+                      )}
+                    </Button>
                   </CardContent>
                 </Card>
               </TabsContent>

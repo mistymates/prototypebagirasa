@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { AlertCircle, Loader2, CheckCircle2, ArrowLeft } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { getSupabaseClient } from "@/lib/supabase/client"
 
 export default function ForgotPasswordPage() {
   const [step, setStep] = useState<"email" | "code" | "password" | "success">("email")
@@ -37,11 +38,41 @@ export default function ForgotPasswordPage() {
 
     setIsLoading(true)
     try {
-      // TODO: Implement actual email verification
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+      const supabase = getSupabaseClient()
+      if (!supabase) {
+        setError("Layanan autentikasi tidak tersedia. Periksa konfigurasi Supabase di .env.local")
+        return
+      }
+
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/update-password`,
+      })
+
+      if (resetError) {
+        setError(resetError.message)
+        return
+      }
+
       setStep("code")
-    } catch (err) {
+    } catch {
       setError("Gagal mengirim kode. Silakan coba lagi.")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleResend = async () => {
+    if (!email || isLoading) return
+    setError("")
+    setIsLoading(true)
+    try {
+      const supabase = getSupabaseClient()
+      if (!supabase) return
+      await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/update-password`,
+      })
+    } catch {
+      setError("Gagal mengirim ulang kode.")
     } finally {
       setIsLoading(false)
     }
@@ -51,17 +82,33 @@ export default function ForgotPasswordPage() {
     e.preventDefault()
     setError("")
 
-    if (!code || code.length !== 6) {
-      setError("Kode harus 6 digit")
+    if (!code || code.length < 6) {
+      setError("Masukkan kode yang tertera di email Anda")
       return
     }
 
     setIsLoading(true)
     try {
-      // TODO: Implement actual code verification
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+      const supabase = getSupabaseClient()
+      if (!supabase) {
+        setError("Layanan autentikasi tidak tersedia.")
+        return
+      }
+
+      // type: 'recovery' karena dikirim via resetPasswordForEmail
+      const { error: verifyError } = await supabase.auth.verifyOtp({
+        email,
+        token: code.replace(/\s/g, ""),
+        type: "recovery",
+      })
+
+      if (verifyError) {
+        setError("Kode tidak valid atau sudah kadaluarsa. Silakan minta kode baru.")
+        return
+      }
+
       setStep("password")
-    } catch (err) {
+    } catch {
       setError("Kode tidak valid. Silakan coba lagi.")
     } finally {
       setIsLoading(false)
@@ -76,12 +123,10 @@ export default function ForgotPasswordPage() {
       setError("Password harus diisi")
       return
     }
-
     if (newPassword.length < 8) {
       setError("Password minimal 8 karakter")
       return
     }
-
     if (newPassword !== confirmPassword) {
       setError("Password tidak cocok")
       return
@@ -89,10 +134,21 @@ export default function ForgotPasswordPage() {
 
     setIsLoading(true)
     try {
-      // TODO: Implement actual password reset
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+      const supabase = getSupabaseClient()
+      if (!supabase) {
+        setError("Layanan autentikasi tidak tersedia.")
+        return
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
+      if (updateError) {
+        setError(updateError.message)
+        return
+      }
+
+      await supabase.auth.signOut()
       setStep("success")
-    } catch (err) {
+    } catch {
       setError("Gagal mengubah password. Silakan coba lagi.")
     } finally {
       setIsLoading(false)
@@ -128,7 +184,7 @@ export default function ForgotPasswordPage() {
             <CardTitle className="text-2xl">Atur Ulang Password</CardTitle>
             <CardDescription>
               {step === "email" && "Masukkan email Anda untuk menerima kode verifikasi"}
-              {step === "code" && "Masukkan kode 6 digit yang telah dikirim ke email Anda"}
+              {step === "code" && `Masukkan kode yang dikirim ke ${email}`}
               {step === "password" && "Buat password baru yang kuat"}
             </CardDescription>
           </CardHeader>
@@ -166,17 +222,21 @@ export default function ForgotPasswordPage() {
                   <Label htmlFor="code">Kode Verifikasi</Label>
                   <Input
                     id="code"
-                    placeholder="000000"
+                    placeholder="Masukkan kode dari email"
                     value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    onChange={(e) => setCode(e.target.value.replace(/[^0-9\s]/g, "").slice(0, 15))}
                     disabled={isLoading}
-                    maxLength={6}
+                    autoComplete="one-time-code"
                     required
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Salin kode dari email "Reset Password BagiRasa" (tanpa spasi juga bisa).
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     Belum terima kode?{" "}
                     <button
                       type="button"
+                      onClick={handleResend}
                       className="text-primary hover:underline disabled:opacity-50"
                       disabled={isLoading}
                     >
@@ -224,11 +284,23 @@ export default function ForgotPasswordPage() {
                 ) : step === "email" ? (
                   "Kirim Kode"
                 ) : step === "code" ? (
-                  "Verifikasi"
+                  "Verifikasi Kode"
                 ) : (
-                  "Ubah Password"
+                  "Simpan Password Baru"
                 )}
               </Button>
+
+              {step === "code" && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full text-sm"
+                  onClick={() => { setStep("email"); setCode(""); setError("") }}
+                  disabled={isLoading}
+                >
+                  Ganti email
+                </Button>
+              )}
 
               <Link href="/login" className="block">
                 <Button type="button" variant="outline" className="w-full bg-transparent" disabled={isLoading}>

@@ -3,16 +3,21 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Heart, LogOut, Menu, X } from "lucide-react"
+import { LogOut, Menu, X } from "lucide-react"
 import { useState } from "react"
 import { NotificationCenter } from "./notification-center"
+import { useAuth } from "@/lib/hooks/use-auth"
 
 interface NavbarProps {
   userRole?: "donor" | "recipient" | "admin"
   userName?: string
 }
 
-export function Navbar({ userRole, userName }: NavbarProps) {
+export function Navbar({ userRole: roleProp, userName: nameProp }: NavbarProps) {
+  const { profile, userRole: authRole, userName: authName } = useAuth()
+  const userRole = (profile?.role ?? roleProp ?? authRole) as "donor" | "recipient" | "admin"
+  const userName = profile?.full_name?.trim() || nameProp || authName
+
   const [isOpen, setIsOpen] = useState(false)
   const pathname = usePathname()
 
@@ -59,9 +64,8 @@ export function Navbar({ userRole, userName }: NavbarProps) {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2">
-            <Heart className="w-8 h-8 text-primary" fill="currentColor" />
-            <span className="text-xl font-bold text-foreground hidden sm:inline">BagiRasa</span>
+          <Link href="/" className="flex items-center">
+            <img src="/BagiRasa_logo.png" alt="BagiRasa" className="h-24 w-auto" />
           </Link>
 
           {/* Desktop Navigation */}

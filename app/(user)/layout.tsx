@@ -9,13 +9,9 @@ export default function UserLayout({
 }: {
   children: React.ReactNode
 }) {
-  // TODO: Get actual user role and name from auth context
-  const userRole = "donor" as const
-  const userName = "John Doe"
-
   return (
     <>
-      <Navbar userRole={userRole} userName={userName} />
+      <Navbar />
       {children}
     </>
   )

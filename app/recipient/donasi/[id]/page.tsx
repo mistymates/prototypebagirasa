@@ -3,7 +3,7 @@
 import type React from "react"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { Navbar } from "@/components/navbar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,28 +13,22 @@ import { Label } from "@/components/ui/label"
 import { ArrowLeft, Loader2, MapPin, Heart, Clock, AlertCircle } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Link from "next/link"
+import { useDonations } from "@/lib/hooks/use-donations"
+import { recipientApi } from "@/lib/api/recipient"
+import { useAuth } from "@/lib/hooks/use-auth"
 
-export default function DonationRequestPage({ params }: { params: { id: string } }) {
+export default function DonationRequestPage() {
+  const params = useParams<{ id: string }>()
   const router = useRouter()
+  const donationId = Array.isArray(params.id) ? params.id[0] : params.id
+  const { donations, ready } = useDonations("recipient")
+  const { userRole, userName, profile } = useAuth()
+  const stored = donations.find((d) => d.id === donationId)
   const [isLoading, setIsLoading] = useState(false)
   const [formData, setFormData] = useState({
-    name: "Budi Santoso",
-    email: "budi@example.com",
-    phone: "+62 812-1234-5678",
-    location: "Jl. Sosial No. 45, Jakarta Pusat",
     reason: "",
     numberOfPeople: "1",
   })
-
-  const donation = {
-    id: params.id,
-    foodName: "Nasi Kuning",
-    quantity: "10 porsi",
-    donor: "Restoran Mak Cik",
-    distance: "2.3 km",
-    expiry: "3 jam",
-    image: "/food-donation.jpg",
-  }
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
@@ -46,18 +40,68 @@ export default function DonationRequestPage({ params }: { params: { id: string }
     setIsLoading(true)
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1500))
+      await recipientApi.createRequest({
+        donationId: donationId!,
+        numberOfPeople: Number.parseInt(formData.numberOfPeople, 10) || 1,
+        reason: formData.reason,
+      })
       router.push("/recipient/permohonan?success=true")
     } catch (err) {
-      console.error("Error:", err)
+      console.error("Gagal mengajukan permohonan:", err)
     } finally {
       setIsLoading(false)
     }
   }
 
+  if (!ready) {
+    return (
+      <>
+        <Navbar userRole={userRole} userName={userName} />
+        <div className="min-h-screen bg-secondary flex items-center justify-center">
+          <p className="text-muted-foreground">Memuat...</p>
+        </div>
+      </>
+    )
+  }
+
+  if (!stored || stored.status !== "verified") {
+    return (
+      <>
+        <Navbar userRole={userRole} userName={userName} />
+        <div className="min-h-screen bg-secondary">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <Link
+              href="/recipient/donasi-tersedia"
+              className="inline-flex items-center gap-2 text-primary hover:underline mb-4"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Kembali
+            </Link>
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                Donasi tidak tersedia. Hanya donasi yang sudah diverifikasi admin yang dapat diajukan.
+              </AlertDescription>
+            </Alert>
+          </div>
+        </div>
+      </>
+    )
+  }
+
+  const donation = {
+    id: stored.id,
+    foodName: stored.foodName,
+    quantity: stored.quantity,
+    donor: stored.donor,
+    distance: stored.distance ?? stored.location,
+    expiry: stored.expiryTime || stored.expiryDate,
+    image: stored.image,
+  }
+
   return (
     <>
-      <Navbar userRole="recipient" userName="Budi Santoso" />
+      <Navbar userRole={userRole} userName={userName} />
       <div className="min-h-screen bg-secondary">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <Link
@@ -133,7 +177,7 @@ export default function DonationRequestPage({ params }: { params: { id: string }
                       <div className="grid md:grid-cols-2 gap-4">
                         <div className="space-y-2">
                           <Label htmlFor="name">Nama Lengkap *</Label>
-                          <Input id="name" name="name" value={formData.name} onChange={handleInputChange} disabled />
+                          <Input id="name" name="name" value={profile?.full_name ?? ""} disabled />
                         </div>
 
                         <div className="space-y-2">
@@ -142,8 +186,7 @@ export default function DonationRequestPage({ params }: { params: { id: string }
                             id="email"
                             name="email"
                             type="email"
-                            value={formData.email}
-                            onChange={handleInputChange}
+                            value={profile?.email ?? ""}
                             disabled
                           />
                         </div>
@@ -155,8 +198,7 @@ export default function DonationRequestPage({ params }: { params: { id: string }
                           id="phone"
                           name="phone"
                           type="tel"
-                          value={formData.phone}
-                          onChange={handleInputChange}
+                          value={profile?.phone ?? ""}
                           disabled
                         />
                       </div>
@@ -166,8 +208,7 @@ export default function DonationRequestPage({ params }: { params: { id: string }
                         <Input
                           id="location"
                           name="location"
-                          value={formData.location}
-                          onChange={handleInputChange}
+                          value={profile?.address ?? ""}
                           disabled
                         />
                       </div>

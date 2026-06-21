@@ -13,9 +13,13 @@ import { Textarea } from "@/components/ui/textarea"
 import { AlertCircle, Loader2, ArrowLeft, Upload, X } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Link from "next/link"
+import { donorApi } from "@/lib/api/donor"
+import { CATEGORY_LABELS } from "@/lib/donations/types"
+import { useAuth } from "@/lib/hooks/use-auth"
 
 export default function DonasiBaruPage() {
   const router = useRouter()
+  const { userRole, userName } = useAuth()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
@@ -108,10 +112,25 @@ export default function DonasiBaruPage() {
     setIsLoading(true)
 
     try {
-      // TODO: Submit form data to backend with image
-      await new Promise((resolve) => setTimeout(resolve, 1500))
+      const locationLabel = [formData.location, formData.city].filter(Boolean).join(", ")
 
-      // Redirect to history with success message
+      const payload = {
+        foodName: formData.foodName.trim(),
+        quantity: `${formData.quantity} ${formData.quantityUnit}`,
+        quantityUnit: formData.quantityUnit,
+        category: CATEGORY_LABELS[formData.category] ?? formData.category,
+        description: formData.description,
+        expiryDate: formData.expiryDate,
+        expiryTime: formData.expiryTime,
+        location: locationLabel,
+        city: formData.city,
+        image: preview!,
+        notes: formData.notes,
+        contactPerson: formData.contactPerson,
+        phone: formData.phone,
+      }
+
+      await donorApi.createDonation(payload)
       router.push("/donor/riwayat?success=true")
     } catch (err) {
       setError("Gagal menambahkan donasi. Silakan coba lagi.")
@@ -122,7 +141,7 @@ export default function DonasiBaruPage() {
 
   return (
     <>
-      <Navbar userRole="donor" userName="John Doe" />
+      <Navbar userRole={userRole} userName={userName} />
       <div className="min-h-screen bg-secondary">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Header */}

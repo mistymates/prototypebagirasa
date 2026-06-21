@@ -9,64 +9,21 @@ import { Input } from "@/components/ui/input"
 import { ArrowLeft, Search, Trash2, Edit2, Eye, AlertCircle } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Link from "next/link"
+import { useDonations } from "@/lib/hooks/use-donations"
+import { formatDisplayDate } from "@/lib/donations/store"
 
 export default function DonationHistoryPage() {
   const searchParams = useSearchParams()
   const isSuccess = searchParams.get("success") === "true"
   const [searchQuery, setSearchQuery] = useState("")
   const [filter, setFilter] = useState("all")
-
-  const donations = [
-    {
-      id: 1,
-      foodName: "Nasi Goreng",
-      quantity: "20 porsi",
-      status: "diterima",
-      date: "15 Nov 2024",
-      recipient: "Shelter ABC",
-      expiryDate: "15 Nov 2024",
-      location: "Jakarta Pusat",
-      image: "/food-donation.jpg",
-    },
-    {
-      id: 2,
-      foodName: "Soto Ayam",
-      quantity: "30 porsi",
-      status: "dikirim",
-      date: "14 Nov 2024",
-      recipient: "Panti Asuhan XYZ",
-      expiryDate: "14 Nov 2024",
-      location: "Jakarta Timur",
-      image: "/bowl-of-comforting-soup.png",
-    },
-    {
-      id: 3,
-      foodName: "Buah Segar",
-      quantity: "15 kg",
-      status: "verified",
-      date: "13 Nov 2024",
-      recipient: "Pending",
-      expiryDate: "15 Nov 2024",
-      location: "Jakarta Selatan",
-      image: "/fresh-fruits.png",
-    },
-    {
-      id: 4,
-      foodName: "Roti Tawar",
-      quantity: "50 biji",
-      status: "pending",
-      date: "12 Nov 2024",
-      recipient: "Menunggu verifikasi",
-      expiryDate: "14 Nov 2024",
-      location: "Jakarta Barat",
-      image: "/placeholder.svg?height=200&width=200",
-    },
-  ]
+  const { donations, ready, deleteDonation, error } = useDonations("donor")
 
   const getStatusInfo = (status: string) => {
     const statusMap: Record<string, { color: string; label: string; badge: string }> = {
       pending: { color: "bg-gray-100 text-gray-800", label: "Menunggu Verifikasi", badge: "Pending" },
       verified: { color: "bg-amber-100 text-amber-800", label: "Terverifikasi", badge: "Verified" },
+      rejected: { color: "bg-red-100 text-red-800", label: "Ditolak Admin", badge: "Ditolak" },
       dikirim: { color: "bg-blue-100 text-blue-800", label: "Sedang Dikirim", badge: "Dikirim" },
       diterima: { color: "bg-green-100 text-green-800", label: "Diterima", badge: "Diterima" },
     }
@@ -74,16 +31,17 @@ export default function DonationHistoryPage() {
   }
 
   const filteredDonations = donations.filter((d) => {
+    const recipient = d.recipient ?? "—"
     const matchesSearch =
       d.foodName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      d.recipient.toLowerCase().includes(searchQuery.toLowerCase())
+      recipient.toLowerCase().includes(searchQuery.toLowerCase())
     const matchesFilter = filter === "all" || d.status === filter
     return matchesSearch && matchesFilter
   })
 
   return (
     <>
-      <Navbar userRole="donor" userName="John Doe" />
+      <Navbar userRole="donor" />
       <div className="min-h-screen bg-secondary">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Header */}
@@ -94,6 +52,7 @@ export default function DonationHistoryPage() {
             </Link>
             <h1 className="text-3xl font-bold text-foreground">Riwayat Donasi</h1>
             <p className="text-muted-foreground">Kelola dan pantau semua donasi Anda</p>
+            {error && <p className="text-sm text-amber-600 mt-2">{error}</p>}
           </div>
 
           {/* Success Alert */}
@@ -127,6 +86,7 @@ export default function DonationHistoryPage() {
                   <option value="all">Semua Status</option>
                   <option value="pending">Pending</option>
                   <option value="verified">Terverifikasi</option>
+                  <option value="rejected">Ditolak</option>
                   <option value="dikirim">Sedang Dikirim</option>
                   <option value="diterima">Diterima</option>
                 </select>
@@ -136,7 +96,13 @@ export default function DonationHistoryPage() {
 
           {/* Donations List */}
           <div className="space-y-4">
-            {filteredDonations.length === 0 ? (
+            {!ready ? (
+              <Card>
+                <CardContent className="pt-12 text-center pb-12">
+                  <p className="text-muted-foreground">Memuat riwayat donasi...</p>
+                </CardContent>
+              </Card>
+            ) : filteredDonations.length === 0 ? (
               <Card>
                 <CardContent className="pt-12 text-center pb-12">
                   <p className="text-muted-foreground">Tidak ada donasi ditemukan</p>
@@ -164,7 +130,7 @@ export default function DonationHistoryPage() {
                             <div>
                               <h3 className="text-lg font-semibold text-foreground">{donation.foodName}</h3>
                               <p className="text-sm text-muted-foreground">
-                                {donation.quantity} • {donation.date}
+                                {donation.quantity} • {donation.submittedDate}
                               </p>
                             </div>
                             <span
@@ -177,7 +143,7 @@ export default function DonationHistoryPage() {
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm mb-4">
                             <div>
                               <p className="text-muted-foreground">Penerima</p>
-                              <p className="font-medium">{donation.recipient}</p>
+                              <p className="font-medium">{donation.recipient ?? "—"}</p>
                             </div>
                             <div>
                               <p className="text-muted-foreground">Lokasi</p>
@@ -185,7 +151,7 @@ export default function DonationHistoryPage() {
                             </div>
                             <div>
                               <p className="text-muted-foreground">Tanggal Kedaluwarsa</p>
-                              <p className="font-medium">{donation.expiryDate}</p>
+                              <p className="font-medium">{formatDisplayDate(donation.expiryDate)}</p>
                             </div>
                             <div>
                               <p className="text-muted-foreground">Status</p>
@@ -214,6 +180,9 @@ export default function DonationHistoryPage() {
                                   size="sm"
                                   variant="outline"
                                   className="gap-2 text-red-600 hover:text-red-700 bg-transparent"
+                                  onClick={() => {
+                                    if (confirm("Hapus donasi ini?")) deleteDonation(donation.id)
+                                  }}
                                 >
                                   <Trash2 className="w-4 h-4" />
                                   Hapus

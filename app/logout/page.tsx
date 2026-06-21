@@ -3,17 +3,15 @@
 import { useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
+import { signOut } from "@/lib/auth/session"
 
 export default function LogoutPage() {
   const router = useRouter()
 
   useEffect(() => {
-    // Simulate logout process
-    const timer = setTimeout(() => {
+    signOut().finally(() => {
       router.push("/")
-    }, 1500)
-
-    return () => clearTimeout(timer)
+    })
   }, [router])
 
   return (

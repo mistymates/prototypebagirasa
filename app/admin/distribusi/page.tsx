@@ -1,58 +1,78 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Navbar } from "@/components/navbar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { Truck, MapPin, Clock, CheckCircle2, Search } from "lucide-react"
+import { adminApi } from "@/lib/api/admin"
+import { useDonations } from "@/lib/hooks/use-donations"
+
+interface DistributionItem {
+  id: string
+  donor: string
+  recipient: string
+  foodName: string
+  quantity: string
+  driver: string
+  driverPhone: string
+  status: string
+  pickupTime: string
+  deliveryTime: string
+  distance: string
+  donationId?: string
+}
 
 export default function DistributionPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedTab, setSelectedTab] = useState("all")
+  const [distributions, setDistributions] = useState<DistributionItem[]>([])
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const { verified } = useDonations("admin")
 
-  const distributions = [
-    {
-      id: 1,
-      donor: "Restoran Mak Cik",
-      recipient: "Shelter ABC",
-      foodName: "Nasi Goreng",
-      quantity: "20 porsi",
-      driver: "Budi Santoso",
-      driverPhone: "+62 812-1234-5678",
-      status: "in-transit",
-      pickupTime: "2024-11-15 14:00",
-      deliveryTime: "Est. 16:00",
-      distance: "5.2 km",
-    },
-    {
-      id: 2,
-      donor: "Dapur Bersama",
-      recipient: "Panti Asuhan XYZ",
-      foodName: "Soto Ayam",
-      quantity: "30 porsi",
-      driver: "Ahmad Hasibuan",
-      driverPhone: "+62 812-9876-5432",
-      status: "pending",
-      pickupTime: "Belum dijadwalkan",
-      deliveryTime: "-",
-      distance: "-",
-    },
-    {
-      id: 3,
-      donor: "Toko Buah Segar",
-      recipient: "Komunitas Tepian",
-      foodName: "Buah Segar",
-      quantity: "15 kg",
-      driver: "Rudi Hermawan",
-      driverPhone: "+62 812-5555-6666",
-      status: "delivered",
-      pickupTime: "2024-11-15 10:30",
-      deliveryTime: "2024-11-15 12:45",
-      distance: "3.5 km",
-    },
-  ]
+  const loadDistributions = useCallback(async () => {
+    try {
+      const res = await adminApi.listDistributions()
+      setDistributions(res.data.data as DistributionItem[])
+      setError(null)
+    } catch (err) {
+      setDistributions(
+        verified.map((d) => ({
+          id: d.id,
+          donationId: d.id,
+          donor: d.donor,
+          recipient: d.recipient ?? "Belum ada penerima",
+          foodName: d.foodName,
+          quantity: d.quantity,
+          driver: "—",
+          driverPhone: "—",
+          status: "pending",
+          pickupTime: "Belum dijadwalkan",
+          deliveryTime: "-",
+          distance: d.distance ?? "—",
+        })),
+      )
+      setError(err instanceof Error ? err.message : "Memakai data lokal")
+    } finally {
+      setReady(true)
+    }
+  }, [verified])
+
+  useEffect(() => {
+    loadDistributions()
+  }, [loadDistributions])
+
+  const handleSchedule = async (donationId: string) => {
+    try {
+      await adminApi.createDistribution({ donationId })
+      await loadDistributions()
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal membuat distribusi")
+    }
+  }
 
   const filteredDistributions = distributions.filter((d) => {
     const matchesSearch =
@@ -78,16 +98,32 @@ export default function DistributionPage() {
 
   return (
     <>
-      <Navbar userRole="admin" userName="Admin Panel" />
+      <Navbar userRole="admin" />
       <div className="min-h-screen bg-secondary">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground">Manajemen Distribusi</h1>
-            <p className="text-muted-foreground">Kelola pengiriman dan penugasan driver</p>
+            <p className="text-muted-foreground">
+              Donasi terverifikasi siap dijadwalkan. Buat distribusi baru dari daftar verified.
+            </p>
+            {error && <p className="text-sm text-amber-600 mt-2">{error}</p>}
           </div>
 
-          {/* Search */}
+          {verified.length > 0 && (
+            <Card className="mb-6">
+              <CardContent className="pt-6">
+                <p className="text-sm font-medium mb-3">Donasi verified — buat distribusi:</p>
+                <div className="flex flex-wrap gap-2">
+                  {verified.map((d) => (
+                    <Button key={d.id} size="sm" variant="outline" onClick={() => handleSchedule(d.id)}>
+                      {d.foodName}
+                    </Button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           <Card className="mb-6">
             <CardContent className="pt-6">
               <div className="relative">
@@ -102,49 +138,39 @@ export default function DistributionPage() {
             </CardContent>
           </Card>
 
-          {/* Stats */}
           <div className="grid md:grid-cols-4 gap-4 mb-6">
             <Card>
-              <CardContent className="pt-6">
-                <div className="text-center">
-                  <p className="text-muted-foreground">Total Distribusi</p>
-                  <p className="text-2xl font-bold text-foreground mt-1">{distributions.length}</p>
-                </div>
+              <CardContent className="pt-6 text-center">
+                <p className="text-muted-foreground">Total</p>
+                <p className="text-2xl font-bold">{distributions.length}</p>
               </CardContent>
             </Card>
             <Card>
-              <CardContent className="pt-6">
-                <div className="text-center">
-                  <p className="text-muted-foreground">Pending</p>
-                  <p className="text-2xl font-bold text-amber-600 mt-1">
-                    {distributions.filter((d) => d.status === "pending").length}
-                  </p>
-                </div>
+              <CardContent className="pt-6 text-center">
+                <p className="text-muted-foreground">Pending</p>
+                <p className="text-2xl font-bold text-amber-600">
+                  {distributions.filter((d) => d.status === "pending").length}
+                </p>
               </CardContent>
             </Card>
             <Card>
-              <CardContent className="pt-6">
-                <div className="text-center">
-                  <p className="text-muted-foreground">Sedang Dikirim</p>
-                  <p className="text-2xl font-bold text-blue-600 mt-1">
-                    {distributions.filter((d) => d.status === "in-transit").length}
-                  </p>
-                </div>
+              <CardContent className="pt-6 text-center">
+                <p className="text-muted-foreground">Sedang Dikirim</p>
+                <p className="text-2xl font-bold text-blue-600">
+                  {distributions.filter((d) => d.status === "in-transit").length}
+                </p>
               </CardContent>
             </Card>
             <Card>
-              <CardContent className="pt-6">
-                <div className="text-center">
-                  <p className="text-muted-foreground">Diterima</p>
-                  <p className="text-2xl font-bold text-green-600 mt-1">
-                    {distributions.filter((d) => d.status === "delivered").length}
-                  </p>
-                </div>
+              <CardContent className="pt-6 text-center">
+                <p className="text-muted-foreground">Diterima</p>
+                <p className="text-2xl font-bold text-green-600">
+                  {distributions.filter((d) => d.status === "delivered").length}
+                </p>
               </CardContent>
             </Card>
           </div>
 
-          {/* Tabs */}
           <Tabs value={selectedTab} onValueChange={setSelectedTab}>
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="all">Semua</TabsTrigger>
@@ -154,10 +180,16 @@ export default function DistributionPage() {
             </TabsList>
 
             <TabsContent value={selectedTab} className="space-y-4">
-              {filteredDistributions.length === 0 ? (
+              {!ready ? (
                 <Card>
                   <CardContent className="pt-12 text-center pb-12">
-                    <p className="text-muted-foreground">Tidak ada distribusi ditemukan</p>
+                    <p className="text-muted-foreground">Memuat...</p>
+                  </CardContent>
+                </Card>
+              ) : filteredDistributions.length === 0 ? (
+                <Card>
+                  <CardContent className="pt-12 text-center pb-12">
+                    <p className="text-muted-foreground">Belum ada distribusi</p>
                   </CardContent>
                 </Card>
               ) : (
@@ -167,81 +199,60 @@ export default function DistributionPage() {
                     <Card key={dist.id} className="hover:shadow-md transition">
                       <CardContent className="pt-6">
                         <div className="grid md:grid-cols-2 gap-6">
-                          {/* Left Column */}
                           <div>
-                            <div className="mb-4">
-                              <h3 className="font-semibold text-lg text-foreground mb-2">{dist.foodName}</h3>
-                              <span className={`text-xs px-2 py-1 rounded-full font-medium ${statusInfo.color}`}>
-                                {statusInfo.label}
-                              </span>
-                            </div>
-
-                            <div className="space-y-2 text-sm">
-                              <div>
-                                <p className="text-muted-foreground">Dari</p>
-                                <p className="font-medium">{dist.donor}</p>
-                              </div>
-                              <div>
-                                <p className="text-muted-foreground">Ke</p>
-                                <p className="font-medium">{dist.recipient}</p>
-                              </div>
-                              <div>
-                                <p className="text-muted-foreground">Jumlah</p>
-                                <p className="font-medium">{dist.quantity}</p>
-                              </div>
+                            <h3 className="font-semibold text-lg mb-2">{dist.foodName}</h3>
+                            <span className={`text-xs px-2 py-1 rounded-full font-medium ${statusInfo.color}`}>
+                              {statusInfo.label}
+                            </span>
+                            <p className="text-sm text-muted-foreground mt-2">{dist.quantity}</p>
+                            <div className="mt-4 space-y-2 text-sm">
+                              <p>
+                                <Truck className="w-4 h-4 inline mr-2" />
+                                Driver: {dist.driver} ({dist.driverPhone})
+                              </p>
+                              <p>
+                                <MapPin className="w-4 h-4 inline mr-2" />
+                                Jarak: {dist.distance}
+                              </p>
+                              <p>
+                                <Clock className="w-4 h-4 inline mr-2" />
+                                Pickup: {dist.pickupTime}
+                              </p>
                             </div>
                           </div>
-
-                          {/* Right Column */}
-                          <div>
-                            <div className="bg-secondary p-4 rounded-lg mb-4">
-                              <div className="flex items-center gap-2 mb-3">
-                                <Truck className="w-5 h-5 text-primary" />
-                                <h4 className="font-semibold text-foreground">Driver</h4>
-                              </div>
-                              <p className="font-medium text-foreground">{dist.driver}</p>
-                              <p className="text-xs text-muted-foreground">{dist.driverPhone}</p>
-                            </div>
-
-                            <div className="space-y-2 text-sm">
-                              <div className="flex items-center gap-2">
-                                <Clock className="w-4 h-4 text-muted-foreground" />
-                                <div>
-                                  <p className="text-muted-foreground">Pickup</p>
-                                  <p className="font-medium">{dist.pickupTime}</p>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <CheckCircle2 className="w-4 h-4 text-muted-foreground" />
-                                <div>
-                                  <p className="text-muted-foreground">Pengiriman</p>
-                                  <p className="font-medium">{dist.deliveryTime}</p>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <MapPin className="w-4 h-4 text-muted-foreground" />
-                                <div>
-                                  <p className="text-muted-foreground">Jarak</p>
-                                  <p className="font-medium">{dist.distance}</p>
-                                </div>
-                              </div>
-                            </div>
+                          <div className="space-y-2 text-sm">
+                            <p>
+                              <span className="text-muted-foreground">Donatur:</span> {dist.donor}
+                            </p>
+                            <p>
+                              <span className="text-muted-foreground">Penerima:</span> {dist.recipient}
+                            </p>
+                            <p>
+                              <span className="text-muted-foreground">Estimasi sampai:</span> {dist.deliveryTime}
+                            </p>
+                            {dist.status === "pending" && (
+                              <Button
+                                className="w-full mt-4"
+                                onClick={() =>
+                                  adminApi.updateDistribution(dist.id, { status: "in-transit" }).then(loadDistributions)
+                                }
+                              >
+                                Mulai Pengiriman
+                              </Button>
+                            )}
+                            {dist.status === "in-transit" && (
+                              <Button
+                                className="w-full mt-4"
+                                variant="outline"
+                                onClick={() =>
+                                  adminApi.updateDistribution(dist.id, { status: "delivered" }).then(loadDistributions)
+                                }
+                              >
+                                <CheckCircle2 className="w-4 h-4 mr-2" />
+                                Tandai Terkirim
+                              </Button>
+                            )}
                           </div>
-                        </div>
-
-                        {/* Actions */}
-                        <div className="border-t pt-4 mt-4">
-                          {dist.status === "pending" && <Button className="w-full">Tetapkan Driver & Jadwalkan</Button>}
-                          {dist.status === "in-transit" && (
-                            <Button className="w-full bg-transparent" variant="outline">
-                              Lihat Lokasi Real-time
-                            </Button>
-                          )}
-                          {dist.status === "delivered" && (
-                            <Button className="w-full bg-transparent" variant="outline" disabled>
-                              Selesai
-                            </Button>
-                          )}
                         </div>
                       </CardContent>
                     </Card>
