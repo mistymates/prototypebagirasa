@@ -54,11 +54,12 @@ export function mapDonation(row, donorProfile, recipientProfile) {
 }
 
 export function mapDistribution(row, donation, driver, recipient) {
+  const req = row.donation_requests
   return {
     id: row.id,
     donationId: row.donation_id,
     donor: donation?.donor ?? "—",
-    recipient: recipient?.full_name ?? "—",
+    recipient: recipient?.full_name ?? donation?.recipient ?? "—",
     foodName: donation?.foodName ?? "—",
     quantity: donation?.quantity ?? "—",
     driver: driver?.name ?? "—",
@@ -69,22 +70,48 @@ export function mapDistribution(row, donation, driver, recipient) {
       : "Belum dijadwalkan",
     deliveryTime: row.delivered_at ? formatIdLocale(row.delivered_at) : "-",
     distance: row.distance_km != null ? `${row.distance_km} km` : "—",
+    requestId: row.request_id ?? undefined,
+    deliveryMethod: req?.delivery_method ?? undefined,
+    deliveryStatus: req?.delivery_status ?? undefined,
+    deliveryAddress: req?.delivery_address ?? undefined,
+    recipientPhone: req?.recipient_phone ?? undefined,
+    donorAddress: donation ? [donation.location, donation.city].filter(Boolean).join(", ") : undefined,
   }
 }
 
-export function mapRequest(row, donation, donorProfile) {
+/**
+ * @param row            donation_requests row
+ * @param donation       donations row (snake_case, raw)
+ * @param donorProfile   profiles row donatur
+ * @param recipientProfile profiles row penerima (opsional)
+ */
+export function mapRequest(row, donation, donorProfile, recipientProfile) {
+  const deliveryStatus = row.delivery_status ?? (row.status === "accepted" ? "awaiting_donor" : row.status === "rejected" ? "rejected" : "awaiting_admin")
   return {
     id: row.id,
     donationId: row.donation_id,
     foodName: donation?.food_name ?? "—",
-    donor: donorProfile?.full_name ?? "—",
+    donor: donorProfile?.full_name ?? donation?.contact_person ?? "—",
+    donorPhone: donation?.phone || donorProfile?.phone || undefined,
+    donorAddress: donation ? [donation.location, donation.city].filter(Boolean).join(", ") : undefined,
     quantity: donation?.quantity ?? "—",
     status: row.status,
     requestDate: formatIdLocale(row.requested_at),
+    reviewedDate: formatIdLocale(row.reviewed_at),
+    handedOverDate: formatIdLocale(row.handed_over_at),
+    completedDate: formatIdLocale(row.completed_at),
     expiryDate: donation?.expiry_date ?? "—",
     pickupTime: row.status === "accepted" ? "Akan dijadwalkan" : "Menunggu konfirmasi",
     reason: row.reason,
-    rejectionReason: row.rejection_reason,
+    numberOfPeople: row.number_of_people ?? 1,
+    rejectionReason: row.rejection_reason ?? undefined,
     image: donation?.image_url || "/placeholder.svg",
+    deliveryMethod: row.delivery_method ?? "pickup",
+    deliveryStatus,
+    deliveryAddress: row.delivery_address ?? undefined,
+    deliveryNotes: row.delivery_notes ?? undefined,
+    recipientId: row.recipient_id,
+    recipientName: recipientProfile?.full_name ?? undefined,
+    recipientPhone: row.recipient_phone || recipientProfile?.phone || undefined,
   }
 }

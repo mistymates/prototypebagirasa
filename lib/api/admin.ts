@@ -1,9 +1,16 @@
 import { apiClient } from "./client"
 import type { Donation } from "@/lib/donations/types"
+import type { DonationRequest } from "./recipient"
 
 type ApiResponse<T> = { success: boolean; data: T }
 
 export const adminApi = {
+  listRequests: (params?: { status?: string; deliveryStatus?: string }) =>
+    apiClient.get<ApiResponse<DonationRequest[]>>("/admin/requests", { params }),
+
+  reviewRequest: (id: string, body: { approved: boolean; rejectionReason?: string }) =>
+    apiClient.patch<ApiResponse<DonationRequest>>(`/admin/requests/${id}`, body),
+
   getDashboard: () =>
     apiClient.get<
       ApiResponse<{
@@ -33,6 +40,9 @@ export const adminApi = {
     id: string,
     body: { status?: string; driverId?: string; pickupScheduledAt?: string },
   ) => apiClient.put<ApiResponse<unknown>>(`/admin/distributions/${id}`, body),
+
+  syncDistances: () =>
+    apiClient.post<ApiResponse<{ synced: number; total: number }>>("/admin/distributions/sync-distances"),
 
   getReports: () => apiClient.get<ApiResponse<unknown>>("/admin/reports"),
 

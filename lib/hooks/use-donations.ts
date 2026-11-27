@@ -13,6 +13,7 @@ import {
 } from "@/lib/donations/store"
 import type { Donation, DonationStatus } from "@/lib/donations/types"
 import { STORAGE_KEY } from "@/lib/donations/store"
+import { getSupabaseClient } from "@/lib/supabase/client"
 
 export type DonationsScope = "admin" | "donor" | "recipient"
 
@@ -61,14 +62,37 @@ export function useDonations(scope: DonationsScope = "admin") {
     const onCustom = () => {
       if (!useApi) refresh()
     }
-
     window.addEventListener("storage", onStorage)
     window.addEventListener(DONATIONS_CHANGE_EVENT, onCustom)
+
+    let pollingInterval: ReturnType<typeof setInterval> | null = null
+
+    if (useApi) {
+      const supabase = getSupabaseClient()
+      if (supabase) {
+        const channel = supabase
+          .channel(`donations-realtime-${scope}`)
+          .on("postgres_changes", { event: "*", schema: "public", table: "donations" }, () => {
+            refresh()
+          })
+          .subscribe()
+        return () => {
+          window.removeEventListener("storage", onStorage)
+          window.removeEventListener(DONATIONS_CHANGE_EVENT, onCustom)
+          supabase.removeChannel(channel)
+        }
+      } else {
+        // Fallback: polling setiap 30 detik jika Supabase Realtime tidak tersedia
+        pollingInterval = setInterval(refresh, 30_000)
+      }
+    }
+
     return () => {
       window.removeEventListener("storage", onStorage)
       window.removeEventListener(DONATIONS_CHANGE_EVENT, onCustom)
+      if (pollingInterval) clearInterval(pollingInterval)
     }
-  }, [refresh, useApi])
+  }, [refresh, useApi, scope])
 
   const updateDonationStatus = async (
     id: string,

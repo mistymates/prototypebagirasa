@@ -2,6 +2,7 @@ import { getSupabase } from "../config/supabase.js"
 import { mapDonation } from "../utils/mappers.js"
 import { ApiError } from "../middleware/errorHandler.js"
 import { uploadDonationImage } from "./storage.service.js"
+import { geocodeLocation } from "../utils/geocode.js"
 
 async function loadProfiles(supabase, donorIds, recipientIds) {
   const ids = [...new Set([...donorIds, ...recipientIds].filter(Boolean))]
@@ -17,7 +18,8 @@ export async function listDonations({ status, search, donorId, verifiedOnly }) {
 
   if (donorId) query = query.eq("donor_id", donorId)
   if (status) query = query.eq("status", status)
-  if (verifiedOnly) query = query.eq("status", "verified")
+  // Donasi yang sudah dialokasikan ke penerima tidak lagi ditawarkan
+  if (verifiedOnly) query = query.eq("status", "verified").is("recipient_id", null)
   if (search) {
     query = query.or(`food_name.ilike.%${search}%,location.ilike.%${search}%`)
   }
@@ -45,22 +47,6 @@ export async function getDonationById(id) {
   return mapDonation(row, profiles.get(row.donor_id), profiles.get(row.recipient_id))
 }
 
-async function geocodeLocation(locationText) {
-  try {
-    const query = encodeURIComponent(locationText + ", Indonesia")
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?q=${query}&format=json&limit=1`,
-      { headers: { "User-Agent": "BagiRasa/1.0 (thesis-prototype)" } },
-    )
-    const data = await res.json()
-    if (data.length > 0) {
-      return { latitude: parseFloat(data[0].lat), longitude: parseFloat(data[0].lon) }
-    }
-  } catch {
-    // geocoding optional — don't block donation creation
-  }
-  return { latitude: null, longitude: null }
-}
 
 export async function geocodeExistingDonations() {
   const supabase = getSupabase()
@@ -74,6 +60,7 @@ export async function geocodeExistingDonations() {
   let geocoded = 0
   for (const row of data || []) {
     const text = [row.location, row.city].filter(Boolean).join(", ")
+    console.log(`[geocode] mencoba: "${text}"`)
     const coords = await geocodeLocation(text)
     if (coords.latitude !== null) {
       await supabase

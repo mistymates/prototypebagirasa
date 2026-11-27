@@ -17,21 +17,36 @@ export async function getDonation(req, res) {
 }
 
 export async function createRequest(req, res) {
-  const { donationId, numberOfPeople, reason } = req.body
+  const { donationId, numberOfPeople, reason, deliveryMethod, deliveryAddress, deliveryNotes } = req.body
   if (!donationId || !reason) {
     return res.status(400).json({ success: false, message: "donationId dan reason wajib" })
+  }
+  if (!requestService.DELIVERY_METHODS.includes(deliveryMethod)) {
+    return res.status(400).json({
+      success: false,
+      message: "deliveryMethod wajib: 'pickup' (Ambil Sendiri) atau 'delivery' (Dikirim oleh Donatur)",
+    })
+  }
+  if (deliveryMethod === "delivery" && !String(deliveryAddress || "").trim()) {
+    return res.status(400).json({
+      success: false,
+      message: "Alamat penerima wajib diisi untuk metode Dikirim oleh Donatur",
+    })
   }
   const data = await requestService.createRequest(req.user.id, {
     donationId,
     numberOfPeople,
     reason,
+    deliveryMethod,
+    deliveryAddress,
+    deliveryNotes,
   })
   res.status(201).json({ success: true, data })
 }
 
 export async function listRequests(req, res) {
-  const { status } = req.query
-  const data = await requestService.listRequests({ recipientId: req.user.id, status })
+  const { status, deliveryStatus } = req.query
+  const data = await requestService.listRequests({ recipientId: req.user.id, status, deliveryStatus })
   res.json({ success: true, data })
 }
 

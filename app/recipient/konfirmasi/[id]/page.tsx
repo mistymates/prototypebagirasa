@@ -39,7 +39,7 @@ export default function ConfirmationPage() {
         review,
         photoUrl: photoPreview || undefined,
       })
-      router.push("/recipient/dashboard?confirmationSuccess=true")
+      router.push("/recipient/riwayat?success=true")
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengonfirmasi penerimaan")
     } finally {

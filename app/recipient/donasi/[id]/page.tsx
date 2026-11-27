@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Navbar } from "@/components/navbar"
 import { Button } from "@/components/ui/button"
@@ -10,12 +10,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ArrowLeft, Loader2, MapPin, Heart, Clock, AlertCircle } from "lucide-react"
+import { ArrowLeft, Loader2, MapPin, Heart, Clock, AlertCircle, Store, Truck, Phone } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Link from "next/link"
 import { useDonations } from "@/lib/hooks/use-donations"
 import { recipientApi } from "@/lib/api/recipient"
 import { useAuth } from "@/lib/hooks/use-auth"
+import { DELIVERY_METHOD_INFO, type DeliveryMethod } from "@/lib/donations/delivery"
 
 export default function DonationRequestPage() {
   const params = useParams<{ id: string }>()
@@ -25,10 +26,21 @@ export default function DonationRequestPage() {
   const { userRole, userName, profile } = useAuth()
   const stored = donations.find((d) => d.id === donationId)
   const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState("")
   const [formData, setFormData] = useState({
     reason: "",
     numberOfPeople: "1",
+    deliveryAddress: "",
+    deliveryNotes: "",
   })
+  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>("pickup")
+
+  // Prefill alamat penerima dari profil
+  useEffect(() => {
+    if (profile?.address) {
+      setFormData((prev) => (prev.deliveryAddress ? prev : { ...prev, deliveryAddress: profile.address ?? "" }))
+    }
+  }, [profile?.address])
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
@@ -37,17 +49,26 @@ export default function DonationRequestPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setIsLoading(true)
+    setError("")
 
+    if (deliveryMethod === "delivery" && !formData.deliveryAddress.trim()) {
+      setError("Alamat Penerima wajib diisi jika memilih metode Dikirim oleh Donatur.")
+      return
+    }
+
+    setIsLoading(true)
     try {
       await recipientApi.createRequest({
         donationId: donationId!,
         numberOfPeople: Number.parseInt(formData.numberOfPeople, 10) || 1,
         reason: formData.reason,
+        deliveryMethod,
+        deliveryAddress: formData.deliveryAddress.trim() || undefined,
+        deliveryNotes: formData.deliveryNotes.trim() || undefined,
       })
       router.push("/recipient/permohonan?success=true")
     } catch (err) {
-      console.error("Gagal mengajukan permohonan:", err)
+      setError(err instanceof Error ? err.message : "Gagal mengajukan permohonan")
     } finally {
       setIsLoading(false)
     }
@@ -97,7 +118,22 @@ export default function DonationRequestPage() {
     distance: stored.distance ?? stored.location,
     expiry: stored.expiryTime || stored.expiryDate,
     image: stored.image,
+    address: [stored.location, stored.city].filter(Boolean).join(", "),
+    contact: [stored.contactPerson, stored.phone].filter(Boolean).join(" • "),
   }
+
+  const methodOptions: { value: DeliveryMethod; icon: typeof Store; description: string }[] = [
+    {
+      value: "pickup",
+      icon: Store,
+      description: "Anda datang mengambil donasi langsung ke alamat donatur.",
+    },
+    {
+      value: "delivery",
+      icon: Truck,
+      description: "Donatur mengirimkan donasi ke Alamat Penerima yang Anda isi di form ini.",
+    },
+  ]
 
   return (
     <>
@@ -145,6 +181,20 @@ export default function DonationRequestPage() {
                       <MapPin className="w-4 h-4 text-muted-foreground" />
                       <span>{donation.distance}</span>
                     </div>
+                    {donation.address && (
+                      <div className="flex items-start gap-2">
+                        <Store className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                        <span>
+                          <span className="text-muted-foreground">Alamat donatur:</span> {donation.address}
+                        </span>
+                      </div>
+                    )}
+                    {donation.contact && (
+                      <div className="flex items-center gap-2">
+                        <Phone className="w-4 h-4 text-muted-foreground" />
+                        <span>{donation.contact}</span>
+                      </div>
+                    )}
                     <div className="flex items-center gap-2">
                       <Clock className="w-4 h-4 text-red-500" />
                       <span className="text-red-600 font-medium">Kedaluwarsa dalam {donation.expiry}</span>
@@ -170,6 +220,12 @@ export default function DonationRequestPage() {
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleSubmit} className="space-y-6">
+                    {error && (
+                      <Alert variant="destructive">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertDescription>{error}</AlertDescription>
+                      </Alert>
+                    )}
                     {/* Personal Info */}
                     <div className="space-y-4">
                       <h3 className="font-semibold">Informasi Pribadi</h3>
@@ -204,12 +260,85 @@ export default function DonationRequestPage() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="location">Alamat Penerima *</Label>
+                        <Label htmlFor="deliveryAddress">
+                          Alamat Penerima {deliveryMethod === "delivery" ? "*" : "(opsional)"}
+                        </Label>
                         <Input
-                          id="location"
-                          name="location"
-                          value={profile?.address ?? ""}
-                          disabled
+                          id="deliveryAddress"
+                          name="deliveryAddress"
+                          placeholder="Jalan, nomor rumah, kelurahan, kota"
+                          value={formData.deliveryAddress}
+                          onChange={handleInputChange}
+                          required={deliveryMethod === "delivery"}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Terisi otomatis dari profil. Wajib diisi jika memilih Dikirim oleh Donatur.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Delivery Method */}
+                    <div className="space-y-4 border-t pt-6">
+                      <h3 className="font-semibold">Metode Pengambilan Donasi *</h3>
+                      <div role="radiogroup" className="grid md:grid-cols-2 gap-3">
+                        {methodOptions.map((opt) => {
+                          const Icon = opt.icon
+                          const selected = deliveryMethod === opt.value
+                          return (
+                            <label
+                              key={opt.value}
+                              className={`flex gap-3 p-4 rounded-lg border-2 cursor-pointer transition ${
+                                selected ? "border-primary bg-primary/5" : "border-border hover:bg-secondary"
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name="deliveryMethod"
+                                value={opt.value}
+                                checked={selected}
+                                onChange={() => setDeliveryMethod(opt.value)}
+                                className="mt-1 accent-primary"
+                              />
+                              <div className="space-y-1">
+                                <p className="font-medium flex items-center gap-2">
+                                  <Icon className="w-4 h-4" />
+                                  {DELIVERY_METHOD_INFO[opt.value].label}
+                                </p>
+                                <p className="text-xs text-muted-foreground">{opt.description}</p>
+                              </div>
+                            </label>
+                          )
+                        })}
+                      </div>
+
+                      {deliveryMethod === "pickup" ? (
+                        <div className="p-3 rounded-lg bg-secondary text-sm space-y-1">
+                          <p className="font-medium flex items-center gap-2">
+                            <Store className="w-4 h-4" /> Lokasi pengambilan
+                          </p>
+                          <p className="text-muted-foreground">{donation.address || "Alamat donatur belum tersedia"}</p>
+                          {donation.contact && <p className="text-muted-foreground">Kontak: {donation.contact}</p>}
+                        </div>
+                      ) : (
+                        <div className="p-3 rounded-lg bg-secondary text-sm space-y-1">
+                          <p className="font-medium flex items-center gap-2">
+                            <Truck className="w-4 h-4" /> Dikirim ke
+                          </p>
+                          <p className="text-muted-foreground">
+                            {formData.deliveryAddress.trim() || "Isi Alamat Penerima di atas"}
+                          </p>
+                          {profile?.phone && <p className="text-muted-foreground">Telepon: {profile.phone}</p>}
+                        </div>
+                      )}
+
+                      <div className="space-y-2">
+                        <Label htmlFor="deliveryNotes">Catatan Pengambilan/Pengiriman (opsional)</Label>
+                        <Input
+                          id="deliveryNotes"
+                          name="deliveryNotes"
+                          placeholder="Misal: patokan rumah, jam yang memungkinkan"
+                          value={formData.deliveryNotes}
+                          onChange={handleInputChange}
                         />
                       </div>
                     </div>

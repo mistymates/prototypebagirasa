@@ -8,11 +8,13 @@ import { Navbar } from "@/components/navbar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ArrowLeft, Search, Eye, Clock, CheckCircle2, AlertCircle } from "lucide-react"
+import { ArrowLeft, Search, Clock, CheckCircle2, AlertCircle, Phone, Store, Truck, History } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Link from "next/link"
 import { recipientApi, type DonationRequest } from "@/lib/api/recipient"
 import { useAuth } from "@/lib/hooks/use-auth"
+import { DeliveryMethodBadge, DeliveryStatusBadge, DeliveryStepper } from "@/components/delivery-badges"
+import { HANDED_OVER_STATUSES } from "@/lib/donations/delivery"
 
 export default function RequestsPage() {
   const searchParams = useSearchParams()
@@ -41,7 +43,7 @@ export default function RequestsPage() {
       },
       accepted: {
         color: "bg-green-100 text-green-800",
-        label: "Diterima",
+        label: "Disetujui",
         icon: <CheckCircle2 className="w-4 h-4" />,
       },
       rejected: {
@@ -53,7 +55,11 @@ export default function RequestsPage() {
     return statusMap[status] || statusMap.pending
   }
 
-  const filteredRequests = requests.filter((r) => {
+  // Permohonan yang sudah selesai dipindahkan ke halaman Riwayat
+  const activeRequests = requests.filter((r) => r.deliveryStatus !== "completed")
+  const completedCount = requests.length - activeRequests.length
+
+  const filteredRequests = activeRequests.filter((r) => {
     const matchesSearch =
       r.foodName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       r.donor.toLowerCase().includes(searchQuery.toLowerCase())
@@ -74,8 +80,18 @@ export default function RequestsPage() {
             Kembali
           </Link>
 
-          <h1 className="text-3xl font-bold text-foreground mb-2">Permohonan Saya</h1>
-          <p className="text-muted-foreground mb-8">Pantau status permohonan donasi Anda</p>
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-8">
+            <div>
+              <h1 className="text-3xl font-bold text-foreground mb-2">Permohonan Saya</h1>
+              <p className="text-muted-foreground">Pantau status permohonan donasi Anda</p>
+            </div>
+            <Link href="/recipient/riwayat">
+              <Button variant="outline" size="sm" className="bg-transparent">
+                <History className="w-4 h-4 mr-2" />
+                Riwayat ({completedCount})
+              </Button>
+            </Link>
+          </div>
 
           {isSuccess && (
             <Alert className="mb-6 bg-green-50 border-green-200">
@@ -110,7 +126,7 @@ export default function RequestsPage() {
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="all">Semua</TabsTrigger>
               <TabsTrigger value="pending">Menunggu</TabsTrigger>
-              <TabsTrigger value="accepted">Diterima</TabsTrigger>
+              <TabsTrigger value="accepted">Disetujui</TabsTrigger>
               <TabsTrigger value="rejected">Ditolak</TabsTrigger>
             </TabsList>
 
@@ -130,6 +146,9 @@ export default function RequestsPage() {
               ) : (
                 filteredRequests.map((request) => {
                   const statusInfo = getStatusInfo(request.status)
+                  const canConfirm =
+                    request.status === "accepted" && HANDED_OVER_STATUSES.includes(request.deliveryStatus)
+                  const isPickup = request.deliveryMethod !== "delivery"
                   return (
                     <Card key={request.id}>
                       <CardContent className="pt-6">
@@ -142,35 +161,79 @@ export default function RequestsPage() {
                             />
                           </div>
                           <div className="flex-1">
-                            <div className="flex justify-between items-start mb-2">
+                            <div className="flex justify-between items-start gap-2 mb-2">
                               <div>
                                 <h3 className="font-semibold text-lg">{request.foodName}</h3>
                                 <p className="text-sm text-muted-foreground">
                                   {request.donor} • {request.quantity}
                                 </p>
                               </div>
-                              <span
-                                className={`text-xs px-2 py-1 rounded-full flex items-center gap-1 ${statusInfo.color}`}
-                              >
-                                {statusInfo.icon}
-                                {statusInfo.label}
-                              </span>
+                              <div className="flex flex-wrap justify-end gap-2">
+                                <DeliveryMethodBadge method={request.deliveryMethod} />
+                                <span
+                                  className={`text-xs px-2 py-1 rounded-full flex items-center gap-1 ${statusInfo.color}`}
+                                >
+                                  {statusInfo.icon}
+                                  {statusInfo.label}
+                                </span>
+                              </div>
                             </div>
                             <p className="text-sm text-muted-foreground mb-2">
                               Diajukan: {request.requestDate}
                             </p>
+
+                            {request.status !== "rejected" && (
+                              <>
+                                <DeliveryStepper method={request.deliveryMethod} status={request.deliveryStatus} />
+                                <div className="text-sm mt-2 space-y-1">
+                                  <p className="flex items-center gap-2">
+                                    <span className="text-muted-foreground">Status:</span>
+                                    <DeliveryStatusBadge status={request.deliveryStatus} />
+                                  </p>
+                                  <p className="flex items-start gap-2 text-muted-foreground">
+                                    {isPickup ? (
+                                      <Store className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                                    ) : (
+                                      <Truck className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                                    )}
+                                    <span>
+                                      {isPickup ? "Ambil di: " : "Dikirim ke: "}
+                                      <span className="text-foreground">
+                                        {(isPickup ? request.donorAddress : request.deliveryAddress) || "—"}
+                                      </span>
+                                    </span>
+                                  </p>
+                                  {isPickup && request.donorPhone && (
+                                    <p className="flex items-center gap-2 text-muted-foreground">
+                                      <Phone className="w-4 h-4" /> Kontak donatur: {request.donorPhone}
+                                    </p>
+                                  )}
+                                </div>
+                              </>
+                            )}
+
                             {request.status === "accepted" && (
-                              <Link href={`/recipient/konfirmasi/${request.id}`}>
-                                <Button size="sm">Konfirmasi Penerimaan</Button>
-                              </Link>
+                              <div className="mt-3">
+                                {canConfirm ? (
+                                  <Link href={`/recipient/konfirmasi/${request.id}`}>
+                                    <Button size="sm">
+                                      <CheckCircle2 className="w-4 h-4 mr-2" />
+                                      Konfirmasi Donasi Diterima
+                                    </Button>
+                                  </Link>
+                                ) : (
+                                  <p className="text-xs text-muted-foreground">
+                                    {isPickup
+                                      ? "Tombol konfirmasi muncul setelah donatur menandai donasi sudah diambil."
+                                      : "Tombol konfirmasi muncul setelah donatur menandai donasi sudah dikirim."}
+                                  </p>
+                                )}
+                              </div>
                             )}
                             {request.status === "rejected" && request.rejectionReason && (
                               <p className="text-sm text-red-600">Alasan: {request.rejectionReason}</p>
                             )}
                           </div>
-                          <Button size="sm" variant="outline" className="bg-transparent">
-                            <Eye className="w-4 h-4" />
-                          </Button>
                         </div>
                       </CardContent>
                     </Card>

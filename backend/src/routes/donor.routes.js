@@ -12,5 +12,7 @@ router.get("/donations", asyncHandler(donor.listMyDonations))
 router.post("/donations", asyncHandler(donor.createDonation))
 router.get("/donations/:id", asyncHandler(donor.getDonation))
 router.delete("/donations/:id", asyncHandler(donor.deleteDonation))
+router.get("/requests", asyncHandler(donor.listIncomingRequests))
+router.patch("/requests/:id/delivery", asyncHandler(donor.updateRequestDelivery))
 
 export default router

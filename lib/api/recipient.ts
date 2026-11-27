@@ -1,5 +1,6 @@
 import { apiClient } from "./client"
 import type { Donation } from "@/lib/donations/types"
+import type { DeliveryMethod, DeliveryStatus } from "@/lib/donations/delivery"
 
 type ApiResponse<T> = { success: boolean; data: T }
 
@@ -8,14 +9,27 @@ export interface DonationRequest {
   donationId: string
   foodName: string
   donor: string
+  donorPhone?: string
+  donorAddress?: string
   quantity: string
   status: string
   requestDate: string
+  reviewedDate?: string
+  handedOverDate?: string
+  completedDate?: string
   expiryDate: string
   pickupTime: string
   reason?: string
+  numberOfPeople?: number
   rejectionReason?: string
   image: string
+  deliveryMethod: DeliveryMethod
+  deliveryStatus: DeliveryStatus
+  deliveryAddress?: string
+  deliveryNotes?: string
+  recipientId?: string
+  recipientName?: string
+  recipientPhone?: string
 }
 
 export const recipientApi = {
@@ -24,10 +38,16 @@ export const recipientApi = {
 
   getDonation: (id: string) => apiClient.get<ApiResponse<Donation>>(`/recipient/donations/${id}`),
 
-  createRequest: (body: { donationId: string; numberOfPeople: number; reason: string }) =>
-    apiClient.post<ApiResponse<DonationRequest>>("/recipient/requests", body),
+  createRequest: (body: {
+    donationId: string
+    numberOfPeople: number
+    reason: string
+    deliveryMethod: DeliveryMethod
+    deliveryAddress?: string
+    deliveryNotes?: string
+  }) => apiClient.post<ApiResponse<DonationRequest>>("/recipient/requests", body),
 
-  listRequests: (params?: { status?: string }) =>
+  listRequests: (params?: { status?: string; deliveryStatus?: string }) =>
     apiClient.get<ApiResponse<DonationRequest[]>>("/recipient/requests", { params }),
 
   listDistributions: () => apiClient.get<ApiResponse<unknown[]>>("/recipient/distributions"),

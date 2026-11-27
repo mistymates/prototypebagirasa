@@ -30,6 +30,7 @@ export function Navbar({ userRole: roleProp, userName: nameProp }: NavbarProps) 
       return [
         ...baseLinks,
         { href: "/donor/donasi-baru", label: "Donasi Baru" },
+        { href: "/donor/permintaan", label: "Permintaan Masuk" },
         { href: "/donor/riwayat", label: "Riwayat" },
         { href: "/donor/lacakan", label: "Lacakan" },
       ]
@@ -48,6 +49,7 @@ export function Navbar({ userRole: roleProp, userName: nameProp }: NavbarProps) 
       return [
         ...baseLinks,
         { href: "/admin/verifikasi", label: "Verifikasi" },
+        { href: "/admin/permohonan", label: "Permohonan" },
         { href: "/admin/pengguna", label: "Pengguna" },
         { href: "/admin/distribusi", label: "Distribusi" },
         { href: "/admin/laporan", label: "Laporan" },

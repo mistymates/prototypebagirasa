@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Navbar } from "@/components/navbar"
 import { useDonations } from "@/lib/hooks/use-donations"
 import { useAuth } from "@/lib/hooks/use-auth"
@@ -14,7 +14,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 
 export default function AdminDashboard() {
   const { userName } = useAuth()
-  const { pending, verified, rejected, ready, error } = useDonations("admin")
+  const { pending, verified, rejected, ready, error, donations } = useDonations("admin")
   const [summary, setSummary] = useState({
     totalUsers: 0,
     totalDonations: 0,
@@ -25,19 +25,26 @@ export default function AdminDashboard() {
   const [chartData, setChartData] = useState<{ name: string; donations: number; verified?: number }[]>([])
   const [geocoding, setGeocoding] = useState(false)
   const [geocodeResult, setGeocodeResult] = useState<string | null>(null)
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
-  useEffect(() => {
+  const fetchSummary = useCallback(() => {
     adminApi
       .getDashboard()
       .then((res) => {
         setSummary(res.data.data.summary as typeof summary)
         const charts = res.data.data.chartData as { name: string; donations: number; verified?: number }[]
         if (charts?.length) setChartData(charts)
+        setLastUpdated(new Date())
       })
       .catch(() => {
         /* tetap pakai data donasi dari hook */
       })
   }, [])
+
+  // Re-fetch summary setiap kali daftar donasi berubah (dipicu Supabase Realtime atau polling)
+  useEffect(() => {
+    fetchSummary()
+  }, [fetchSummary, donations.length])
 
   const stats = [
     { label: "Total Pengguna", value: String(summary.totalUsers), icon: Users, color: "text-blue-600" },
@@ -71,6 +78,11 @@ export default function AdminDashboard() {
               <p className="text-muted-foreground">
                 Halo, {userName}! Kelola platform BagiRasa
               </p>
+              {lastUpdated && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Diperbarui: {lastUpdated.toLocaleTimeString("id-ID")}
+                </p>
+              )}
               {error && <p className="text-sm text-amber-600 mt-1">{error}</p>}
             </div>
             <div className="flex flex-col items-end gap-1">

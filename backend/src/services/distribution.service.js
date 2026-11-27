@@ -2,12 +2,16 @@ import { getSupabase } from "../config/supabase.js"
 import { mapDistribution } from "../utils/mappers.js"
 import { getDonationById } from "./donation.service.js"
 import { ApiError } from "../middleware/errorHandler.js"
+import { geocodeLocation, haversineKm } from "../utils/geocode.js"
+
+/** Status permohonan yang menandakan donasi sudah diserahkan donatur */
+const HANDED_OVER_STATUSES = ["picked_up", "delivered"]
 
 export async function listDistributions({ status, recipientId }) {
   const supabase = getSupabase()
   let query = supabase
     .from("distributions")
-    .select("*, donations(*), drivers(*), donation_requests(recipient_id)")
+    .select("*, donations(*), drivers(*), donation_requests(recipient_id, delivery_method, delivery_status, delivery_address, recipient_phone)")
     .order("created_at", { ascending: false })
 
   if (status) query = query.eq("status", status)
@@ -56,7 +60,7 @@ export async function getDistributionById(id, recipientId) {
   const supabase = getSupabase()
   const { data: row, error } = await supabase
     .from("distributions")
-    .select("*, donations(*), drivers(*), donation_requests(recipient_id)")
+    .select("*, donations(*), drivers(*), donation_requests(recipient_id, delivery_method, delivery_status, delivery_address, recipient_phone)")
     .eq("id", id)
     .single()
 
@@ -91,6 +95,33 @@ export async function createDistribution({ donationId, driverId, pickupScheduled
 
   if (existing) throw new ApiError(409, "Distribusi untuk donasi ini sudah ada")
 
+  // Hitung jarak donor → penerima jika ada request
+  let distanceKm = null
+  if (requestId) {
+    const { data: request } = await supabase
+      .from("donation_requests")
+      .select("recipient_id")
+      .eq("id", requestId)
+      .single()
+    if (request?.recipient_id) {
+      const { data: recipientProfile } = await supabase
+        .from("profiles")
+        .select("address, city")
+        .eq("id", request.recipient_id)
+        .single()
+      const recipientText = [recipientProfile?.address, recipientProfile?.city].filter(Boolean).join(", ")
+      const donationRow = await supabase.from("donations").select("latitude, longitude").eq("id", donationId).single()
+      const donLat = donationRow.data?.latitude
+      const donLon = donationRow.data?.longitude
+      if (donLat && donLon && recipientText) {
+        const recipCoords = await geocodeLocation(recipientText)
+        if (recipCoords.latitude) {
+          distanceKm = Math.round(haversineKm(donLat, donLon, recipCoords.latitude, recipCoords.longitude) * 10) / 10
+        }
+      }
+    }
+  }
+
   const { data, error } = await supabase
     .from("distributions")
     .insert({
@@ -99,13 +130,12 @@ export async function createDistribution({ donationId, driverId, pickupScheduled
       request_id: requestId || null,
       status: "pending",
       pickup_scheduled_at: pickupScheduledAt || null,
+      distance_km: distanceKm,
     })
     .select("*")
     .single()
 
   if (error) throw new ApiError(500, error.message)
-
-  // Donasi tetap "verified" sampai driver benar-benar mulai pickup (in-transit)
 
   const { data: driver } = driverId
     ? await supabase.from("drivers").select("*").eq("id", driverId).single()
@@ -160,31 +190,82 @@ export async function updateDistributionStatus(id, { status, driverId, pickupSch
   return mapDistribution(data, donation, driver, null)
 }
 
+export async function syncDistanceKm() {
+  const supabase = getSupabase()
+
+  // Ambil distribusi yang belum punya jarak, beserta request penerima dan koordinat donasi
+  const { data: rows, error } = await supabase
+    .from("distributions")
+    .select("id, donation_id, request_id, donation_requests(recipient_id), donations(latitude, longitude)")
+    .is("distance_km", null)
+
+  if (error) throw new ApiError(500, error.message)
+
+  let synced = 0
+  for (const row of rows || []) {
+    const recipientId = row.donation_requests?.recipient_id
+    const donLat = row.donations?.latitude
+    const donLon = row.donations?.longitude
+
+    if (!recipientId || !donLat || !donLon) continue
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("address, city")
+      .eq("id", recipientId)
+      .single()
+
+    const addressText = [profile?.address, profile?.city].filter(Boolean).join(", ")
+    if (!addressText) continue
+
+    const recipCoords = await geocodeLocation(addressText)
+    if (!recipCoords.latitude) continue
+
+    const distanceKm = Math.round(haversineKm(donLat, donLon, recipCoords.latitude, recipCoords.longitude) * 10) / 10
+    await supabase.from("distributions").update({ distance_km: distanceKm }).eq("id", row.id)
+    synced++
+
+    // Nominatim rate limit
+    await new Promise((r) => setTimeout(r, 1100))
+  }
+
+  return { synced, total: rows?.length ?? 0 }
+}
+
 export async function confirmReceiptByRequest(requestId, recipientId, body) {
   const supabase = getSupabase()
   const { data: request } = await supabase
     .from("donation_requests")
-    .select("id, recipient_id, donation_id")
+    .select("id, recipient_id, donation_id, status, delivery_status")
     .eq("id", requestId)
     .single()
 
   if (!request) throw new ApiError(404, "Permohonan tidak ditemukan")
   if (request.recipient_id !== recipientId) throw new ApiError(403, "Bukan permohonan Anda")
+  if (request.status !== "accepted") throw new ApiError(400, "Permohonan belum disetujui admin")
+  if (request.delivery_status === "completed") throw new ApiError(400, "Donasi sudah dikonfirmasi diterima")
+  if (!HANDED_OVER_STATUSES.includes(request.delivery_status)) {
+    throw new ApiError(400, "Donasi belum diserahkan/dikirim oleh donatur")
+  }
 
-  const { data: dist } = await supabase
+  let { data: dist } = await supabase
     .from("distributions")
     .select("id")
     .eq("donation_id", request.donation_id)
     .maybeSingle()
 
   if (!dist) {
-    throw new ApiError(400, "Distribusi belum dibuat oleh admin untuk donasi ini")
+    const created = await createDistribution({ donationId: request.donation_id, requestId }).catch(() => null)
+    dist = created ? { id: created.id } : null
+  }
+  if (!dist) {
+    throw new ApiError(400, "Distribusi belum dibuat untuk donasi ini")
   }
 
-  return confirmReceipt(dist.id, recipientId, body)
+  return confirmReceipt(dist.id, recipientId, body, requestId)
 }
 
-export async function confirmReceipt(distributionId, recipientId, { rating, review, photoUrl }) {
+export async function confirmReceipt(distributionId, recipientId, { rating, review, photoUrl }, requestId) {
   const supabase = getSupabase()
 
   const { data: dist } = await supabase
@@ -216,6 +297,15 @@ export async function confirmReceipt(distributionId, recipientId, { rating, revi
     .update({ completed: true, occurred_at: new Date().toISOString() })
     .eq("donation_id", dist.donation_id)
     .in("label", ["Sedang Dikirim", "Diterima Penerima"])
+
+  // Tutup siklus permohonan → masuk ke Riwayat penerima
+  const reqId = requestId || dist.request_id
+  if (reqId) {
+    await supabase
+      .from("donation_requests")
+      .update({ delivery_status: "completed", completed_at: new Date().toISOString() })
+      .eq("id", reqId)
+  }
 
   return { success: true, message: "Penerimaan dikonfirmasi" }
 }

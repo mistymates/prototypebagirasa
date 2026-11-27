@@ -2,6 +2,24 @@ import * as donationService from "../services/donation.service.js"
 import * as distributionService from "../services/distribution.service.js"
 import * as reportService from "../services/report.service.js"
 import * as profileService from "../services/profile.service.js"
+import * as requestService from "../services/request.service.js"
+
+export async function listRequests(req, res) {
+  const { status, deliveryStatus } = req.query
+  const data = await requestService.listRequests({ status, deliveryStatus })
+  res.json({ success: true, data })
+}
+
+export async function reviewRequest(req, res) {
+  const { approved, rejectionReason } = req.body
+  if (typeof approved !== "boolean") {
+    return res.status(400).json({ success: false, message: "Field approved (boolean) wajib" })
+  }
+  // reviewed_by FK ke profiles — pada mode dev bypass profil belum tentu ada
+  const adminId = req.user.profile?.id ?? null
+  const data = await requestService.reviewRequest(req.params.id, adminId, { approved, rejectionReason })
+  res.json({ success: true, data })
+}
 
 export async function getDashboard(req, res) {
   const summary = await reportService.getDashboardSummary()
@@ -60,6 +78,11 @@ export async function getReports(req, res) {
 
 export async function geocodeDonations(req, res) {
   const result = await donationService.geocodeExistingDonations()
+  res.json({ success: true, data: result })
+}
+
+export async function syncDistances(req, res) {
+  const result = await distributionService.syncDistanceKm()
   res.json({ success: true, data: result })
 }
 

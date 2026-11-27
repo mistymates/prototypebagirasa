@@ -62,6 +62,16 @@ CREATE TABLE IF NOT EXISTS public.donation_requests (
   status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending', 'accepted', 'rejected')),
   rejection_reason TEXT,
+  delivery_method TEXT NOT NULL DEFAULT 'pickup'
+    CHECK (delivery_method IN ('pickup', 'delivery')),
+  delivery_address TEXT,
+  recipient_phone TEXT,
+  delivery_status TEXT NOT NULL DEFAULT 'awaiting_admin'
+    CHECK (delivery_status IN ('awaiting_admin', 'awaiting_donor', 'ready_for_pickup', 'picked_up',
+                               'in_transit', 'delivered', 'completed', 'rejected')),
+  delivery_notes TEXT,
+  handed_over_at TIMESTAMPTZ,
+  completed_at TIMESTAMPTZ,
   requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   reviewed_at TIMESTAMPTZ,
   reviewed_by UUID REFERENCES public.profiles(id),

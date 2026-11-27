@@ -1,0 +1,114 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { useSearchParams } from "next/navigation"
+import Link from "next/link"
+import { Navbar } from "@/components/navbar"
+import { Card, CardContent } from "@/components/ui/card"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { ArrowLeft, CheckCircle2 } from "lucide-react"
+import { recipientApi, type DonationRequest } from "@/lib/api/recipient"
+import { useAuth } from "@/lib/hooks/use-auth"
+import { DeliveryMethodBadge, DeliveryStatusBadge } from "@/components/delivery-badges"
+
+export default function RecipientHistoryPage() {
+  const searchParams = useSearchParams()
+  const isSuccess = searchParams.get("success") === "true"
+  const { userRole, userName } = useAuth()
+  const [items, setItems] = useState<DonationRequest[]>([])
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    recipientApi
+      .listRequests({ deliveryStatus: "completed" })
+      .then((res) => setItems(res.data.data))
+      .catch((err) => setError(err.message))
+      .finally(() => setReady(true))
+  }, [])
+
+  return (
+    <>
+      <Navbar userRole={userRole} userName={userName} />
+      <div className="min-h-screen bg-secondary">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Link
+            href="/recipient/permohonan"
+            className="inline-flex items-center gap-2 text-primary hover:underline mb-4"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Kembali ke Permohonan
+          </Link>
+
+          <h1 className="text-3xl font-bold text-foreground mb-2">Riwayat Donasi Diterima</h1>
+          <p className="text-muted-foreground mb-8">Donasi yang sudah Anda konfirmasi diterima</p>
+
+          {isSuccess && (
+            <Alert className="mb-6 bg-green-50 border-green-200">
+              <CheckCircle2 className="h-4 w-4 text-green-600" />
+              <AlertDescription className="text-green-800">
+                Terima kasih! Penerimaan donasi berhasil dikonfirmasi.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {error && (
+            <Alert className="mb-6" variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          <div className="space-y-4">
+            {!ready ? (
+              <Card>
+                <CardContent className="pt-12 text-center pb-12">
+                  <p className="text-muted-foreground">Memuat riwayat...</p>
+                </CardContent>
+              </Card>
+            ) : items.length === 0 ? (
+              <Card>
+                <CardContent className="pt-12 text-center pb-12">
+                  <p className="text-muted-foreground">Belum ada donasi yang selesai diterima</p>
+                </CardContent>
+              </Card>
+            ) : (
+              items.map((item) => (
+                <Card key={item.id}>
+                  <CardContent className="pt-6">
+                    <div className="flex flex-col md:flex-row gap-4">
+                      <div className="w-24 h-24 rounded-lg overflow-hidden bg-muted flex-shrink-0">
+                        <img
+                          src={item.image || "/placeholder.svg"}
+                          alt={item.foodName}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex justify-between items-start gap-2 mb-2">
+                          <div>
+                            <h3 className="font-semibold text-lg">{item.foodName}</h3>
+                            <p className="text-sm text-muted-foreground">
+                              {item.donor} • {item.quantity}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <DeliveryMethodBadge method={item.deliveryMethod} />
+                            <DeliveryStatusBadge status={item.deliveryStatus} />
+                          </div>
+                        </div>
+                        <div className="text-sm text-muted-foreground space-y-1">
+                          <p>Diajukan: {item.requestDate}</p>
+                          {item.completedDate && <p>Diterima: {item.completedDate}</p>}
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
