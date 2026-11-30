@@ -3,14 +3,15 @@
 import { useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
-import { signOut } from "@/lib/auth/session"
+import { getStoredProfile, signOut } from "@/lib/auth/session"
 
 export default function LogoutPage() {
   const router = useRouter()
 
   useEffect(() => {
+    const wasAdmin = getStoredProfile()?.role === "admin"
     signOut().finally(() => {
-      router.push("/")
+      router.push(wasAdmin ? "/admin/login" : "/")
     })
   }, [router])
 

@@ -1,6 +1,9 @@
 import { getSupabase } from "../config/supabase.js"
 import { ApiError } from "../middleware/errorHandler.js"
 import * as profileService from "../services/profile.service.js"
+import { createClient } from "@supabase/supabase-js"
+import env from "../config/env.js"
+import { assertValidUsername, normalizeUsername } from "../utils/username.js"
 
 export async function getMe(req, res) {
   const supabase = getSupabase()
@@ -22,14 +25,53 @@ export async function getMe(req, res) {
   res.json({ success: true, data: profile })
 }
 
+const INVALID_LOGIN = "Username/email atau password salah"
+
+/**
+ * Login dengan username. Email dicari di server lalu login ke Supabase dilakukan
+ * dari server, sehingga email pengguna tidak pernah terungkap ke browser.
+ */
+export async function loginWithUsername(req, res) {
+  const { username, password } = req.body
+  if (!username || !password) {
+    return res.status(400).json({ success: false, message: "Username dan password wajib diisi" })
+  }
+  if (!env.supabaseAnonKey) {
+    throw new ApiError(503, "SUPABASE_ANON_KEY belum diisi di backend/.env")
+  }
+
+  const email = await profileService.findEmailByUsername(normalizeUsername(username))
+  if (!email) throw new ApiError(401, INVALID_LOGIN)
+
+  // Client sekali pakai dengan anon key — jangan pakai client service-role bersama
+  const authClient = createClient(env.supabaseUrl, env.supabaseAnonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const { data, error } = await authClient.auth.signInWithPassword({ email, password })
+  if (error || !data.session) throw new ApiError(401, INVALID_LOGIN)
+
+  res.json({
+    success: true,
+    data: {
+      accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+    },
+  })
+}
+
 export async function register(req, res) {
   const { email, password, fullName, phone, address, role } = req.body
 
-  if (!email || !password || !fullName || !role) {
+  if (!email || !password || !fullName || !role || !req.body.username) {
     return res.status(400).json({
       success: false,
-      message: "email, password, fullName, dan role wajib diisi",
+      message: "email, username, password, fullName, dan role wajib diisi",
     })
+  }
+
+  const username = assertValidUsername(req.body.username)
+  if (await profileService.isUsernameTaken(username)) {
+    throw new ApiError(409, "Username sudah dipakai")
   }
 
   if (!["donor", "recipient"].includes(role)) {
@@ -59,6 +101,7 @@ export async function register(req, res) {
 
   const profile = await profileService.upsertProfile(authData.user.id, {
     role,
+    username,
     fullName,
     phone,
     address,
@@ -73,8 +116,12 @@ export async function register(req, res) {
 
 export async function syncProfile(req, res) {
   const { role, fullName, phone, address, email } = req.body
+  // Role tidak boleh diubah lewat endpoint ini. Role dari body hanya dipakai
+  // saat profil belum ada, dan hanya untuk donor/recipient (bukan admin).
+  const existingRole = req.user.profile?.role
+  const safeRole = existingRole || (["donor", "recipient"].includes(role) ? role : "donor")
   const data = await profileService.upsertProfile(req.user.id, {
-    role: role || req.user.role,
+    role: safeRole,
     fullName,
     phone,
     address,
@@ -85,9 +132,16 @@ export async function syncProfile(req, res) {
 
 export async function updateMe(req, res) {
   const supabase = getSupabase()
-  const { fullName, phone, address, city, province } = req.body
+  const { fullName, phone, address, city, province, username } = req.body
 
   const updates = {}
+  if (username != null && username !== "") {
+    const normalized = assertValidUsername(username)
+    if (await profileService.isUsernameTaken(normalized, req.user.id)) {
+      throw new ApiError(409, "Username sudah dipakai")
+    }
+    updates.username = normalized
+  }
   if (fullName != null) updates.full_name = fullName
   if (phone != null) updates.phone = phone
   if (address != null) updates.address = address
@@ -102,6 +156,9 @@ export async function updateMe(req, res) {
     .select("*")
     .single()
 
-  if (error) throw new ApiError(500, error.message)
+  if (error) {
+    if (error.code === "23505") throw new ApiError(409, "Username sudah dipakai")
+    throw new ApiError(500, error.message)
+  }
   res.json({ success: true, data })
 }

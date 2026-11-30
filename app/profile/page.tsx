@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { getStoredProfile, saveSession, getStoredToken } from "@/lib/auth/session"
+import { getStoredProfile, saveSession, getStoredToken, USERNAME_REGEX } from "@/lib/auth/session"
 import { useAuth } from "@/lib/hooks/use-auth"
 import { authApi } from "@/lib/api/auth"
 import { getSupabaseClient } from "@/lib/supabase/client"
@@ -25,6 +25,7 @@ export default function ProfilePage() {
 
   const [profileData, setProfileData] = useState({
     fullName: "",
+    username: "",
     email: "",
     phone: "",
     address: "",
@@ -43,6 +44,7 @@ export default function ProfilePage() {
     if (p) {
       setProfileData({
         fullName: p.full_name || "",
+        username: p.username || "",
         email: p.email || "",
         phone: p.phone || "",
         address: p.address || "",
@@ -56,8 +58,12 @@ export default function ProfilePage() {
     setIsSaving(true)
     setProfileMsg(null)
     try {
-      await authApi.updateMe({
+      if (profileData.username && !USERNAME_REGEX.test(profileData.username)) {
+        throw new Error("Username harus 3–30 karakter: huruf kecil, angka, titik, atau garis bawah")
+      }
+      const res = await authApi.updateMe({
         fullName: profileData.fullName,
+        username: profileData.username || undefined,
         phone: profileData.phone,
         address: profileData.address,
         city: profileData.city,
@@ -69,6 +75,7 @@ export default function ProfilePage() {
         saveSession(token, {
           ...stored,
           full_name: profileData.fullName,
+          username: res.data.data?.username ?? (profileData.username || stored.username),
           phone: profileData.phone || undefined,
           address: profileData.address || undefined,
           city: profileData.city || undefined,
@@ -192,6 +199,21 @@ export default function ProfilePage() {
                           onChange={(e) => setProfileData({ ...profileData, fullName: e.target.value })}
                           disabled={!isEditing || isSaving}
                         />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="username">Username</Label>
+                        <Input
+                          id="username"
+                          autoCapitalize="none"
+                          placeholder="Buat username untuk login"
+                          maxLength={30}
+                          value={profileData.username}
+                          onChange={(e) =>
+                            setProfileData({ ...profileData, username: e.target.value.toLowerCase().replace(/\s/g, "") })
+                          }
+                          disabled={!isEditing || isSaving}
+                        />
+                        <p className="text-xs text-muted-foreground">Bisa dipakai untuk login selain email</p>
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="email">Email</Label>

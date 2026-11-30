@@ -4,8 +4,12 @@ import type { UserProfile } from "@/lib/supabase/client"
 type ApiResponse<T> = { success: boolean; data: T }
 
 export const authApi = {
+  loginWithUsername: (body: { username: string; password: string }) =>
+    apiClient.post<ApiResponse<{ accessToken: string; refreshToken: string }>>("/auth/login-username", body),
+
   register: (body: {
     email: string
+    username: string
     password: string
     fullName: string
     phone: string
@@ -21,6 +25,6 @@ export const authApi = {
     address?: string
     email?: string
   }) => apiClient.post<ApiResponse<UserProfile>>("/auth/sync-profile", body),
-  updateMe: (body: Partial<{ fullName: string; phone: string; address: string; city: string; province: string }>) =>
+  updateMe: (body: Partial<{ fullName: string; username: string; phone: string; address: string; city: string; province: string }>) =>
     apiClient.patch<ApiResponse<UserProfile>>("/auth/me", body),
 }

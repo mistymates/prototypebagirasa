@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { AlertCircle, Loader2 } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { signInWithEmail, redirectPathForRole } from "@/lib/auth/session"
+import { signInWithEmail, signOut, redirectPathForRole } from "@/lib/auth/session"
 import { isSupabaseConfigured } from "@/lib/supabase/client"
 
 export default function LoginPage() {
@@ -19,7 +19,7 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [formData, setFormData] = useState({
-    email: "",
+    identifier: "",
     password: "",
   })
 
@@ -34,12 +34,18 @@ export default function LoginPage() {
     setIsLoading(true)
 
     try {
-      if (!formData.email || !formData.password) {
-        setError("Email dan password harus diisi")
+      if (!formData.identifier || !formData.password) {
+        setError("Email/username dan password harus diisi")
         return
       }
 
-      const { profile } = await signInWithEmail(formData.email, formData.password)
+      const { profile } = await signInWithEmail(formData.identifier, formData.password)
+      if (profile.role === "admin") {
+        // Admin wajib masuk lewat portal admin (dengan verifikasi 2 langkah)
+        await signOut()
+        setError("Akun admin harus masuk melalui portal admin.")
+        return
+      }
       router.refresh()
       router.push(redirectPathForRole(profile.role))
     } catch (err) {
@@ -67,13 +73,15 @@ export default function LoginPage() {
               )}
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="identifier">Email atau Username</Label>
                 <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="nama@contoh.com"
-                  value={formData.email}
+                  id="identifier"
+                  name="identifier"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  placeholder="nama@contoh.com atau username"
+                  value={formData.identifier}
                   onChange={handleChange}
                   disabled={isLoading}
                   required
@@ -134,7 +142,6 @@ export default function LoginPage() {
                   <>
                     <p>Donor: donor@demo.com</p>
                     <p>Recipient: recipient@demo.com</p>
-                    <p>Admin: admin@demo.com</p>
                   </>
                 )}
               </div>

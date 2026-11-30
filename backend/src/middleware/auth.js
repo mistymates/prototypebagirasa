@@ -37,8 +37,11 @@ export async function authenticate(req, _res, next) {
       req.user = {
         id: data.user.id,
         email: data.user.email,
-        role: profile?.role || data.user.user_metadata?.role || "donor",
+        // Role hanya dari tabel profiles — user_metadata bisa diisi sendiri oleh user
+        role: profile?.role || "donor",
         profile,
+        // Token sudah divalidasi getUser() di atas, jadi klaim aal aman dibaca
+        aal: readJwtClaim(token, "aal") || "aal1",
       }
       return next()
     }
@@ -59,5 +62,15 @@ function buildDevUser(req) {
     id: req.headers["x-dev-user-id"] || env.devDefaultUserId,
     role: req.headers["x-dev-role"] || env.devDefaultRole,
     email: "dev@bagirasa.local",
+    isDev: true,
+  }
+}
+
+function readJwtClaim(token, claim) {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"))
+    return payload?.[claim]
+  } catch {
+    return undefined
   }
 }

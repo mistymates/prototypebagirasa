@@ -16,11 +16,37 @@ export async function upsertProfile(userId, payload) {
     status: payload.status || "active",
     updated_at: new Date().toISOString(),
   }
+  // Username hanya ditulis jika diberikan, agar tidak menghapus username yang sudah ada
+  if (payload.username) row.username = payload.username
 
   const { data, error } = await supabase.from("profiles").upsert(row).select("*").single()
 
-  if (error) throw new ApiError(500, error.message)
+  if (error) {
+    if (error.code === "23505") throw new ApiError(409, "Username sudah dipakai")
+    throw new ApiError(500, error.message)
+  }
   return data
+}
+
+/** Cek apakah username sudah dipakai akun lain (case-insensitive) */
+export async function isUsernameTaken(username, excludeUserId) {
+  const supabase = getSupabase()
+  let query = supabase.from("profiles").select("id").eq("username", username).limit(1)
+  if (excludeUserId) query = query.neq("id", excludeUserId)
+  const { data, error } = await query
+  if (error) throw new ApiError(500, error.message)
+  return (data || []).length > 0
+}
+
+/** Cari email akun berdasarkan username (dipakai hanya di server, tidak dikirim ke client) */
+export async function findEmailByUsername(username) {
+  const supabase = getSupabase()
+  const { data } = await supabase
+    .from("profiles")
+    .select("email")
+    .eq("username", username)
+    .maybeSingle()
+  return data?.email ?? null
 }
 
 export async function listProfiles({ search, role } = {}) {

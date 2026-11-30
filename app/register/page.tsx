@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { AlertCircle, Loader2, CheckCircle2 } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { signUpWithEmail, redirectPathForRole } from "@/lib/auth/session"
+import { signUpWithEmail, redirectPathForRole, USERNAME_REGEX } from "@/lib/auth/session"
 import { isSupabaseConfigured } from "@/lib/supabase/client"
 
 type PublicRole = "donor" | "recipient"
@@ -29,6 +29,7 @@ export default function RegisterPage() {
   const [role, setRole] = useState<PublicRole>(initialRole)
   const [formData, setFormData] = useState({
     fullName: "",
+    username: "",
     email: "",
     phone: "",
     password: "",
@@ -37,7 +38,9 @@ export default function RegisterPage() {
   })
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target
+    const { name } = e.target
+    // Username selalu huruf kecil tanpa spasi
+    const value = name === "username" ? e.target.value.toLowerCase().replace(/\s/g, "") : e.target.value
     setFormData((prev) => ({ ...prev, [name]: value }))
     setError("")
   }
@@ -47,7 +50,7 @@ export default function RegisterPage() {
     setError("")
 
     // Validation
-    if (!formData.fullName || !formData.email || !formData.phone || !formData.password || !formData.address) {
+    if (!formData.fullName || !formData.username || !formData.email || !formData.phone || !formData.password || !formData.address) {
       setError("Semua field harus diisi")
       return
     }
@@ -59,6 +62,11 @@ export default function RegisterPage() {
 
     if (formData.password !== formData.confirmPassword) {
       setError("Password tidak cocok")
+      return
+    }
+
+    if (!USERNAME_REGEX.test(formData.username)) {
+      setError("Username harus 3–30 karakter: huruf kecil, angka, titik, atau garis bawah")
       return
     }
 
@@ -78,6 +86,7 @@ export default function RegisterPage() {
 
       const result = await signUpWithEmail({
         email: formData.email,
+        username: formData.username,
         password: formData.password,
         fullName: formData.fullName,
         phone: formData.phone,
@@ -165,6 +174,25 @@ export default function RegisterPage() {
                     disabled={isLoading}
                     required
                   />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="username">Username</Label>
+                  <Input
+                    id="username"
+                    name="username"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    placeholder="contoh: budi_santoso"
+                    value={formData.username}
+                    onChange={handleChange}
+                    disabled={isLoading}
+                    maxLength={30}
+                    required
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    3–30 karakter: huruf kecil, angka, titik, atau garis bawah. Bisa dipakai untuk login.
+                  </p>
                 </div>
 
                 <div className="space-y-2">

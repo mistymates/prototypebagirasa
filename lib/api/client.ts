@@ -1,4 +1,5 @@
 import axios from "axios"
+import { getSupabaseClient } from "@/lib/supabase/client"
 
 const baseURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api"
 
@@ -8,9 +9,21 @@ export const apiClient = axios.create({
   timeout: 30000,
 })
 
-apiClient.interceptors.request.use((config) => {
+apiClient.interceptors.request.use(async (config) => {
   if (typeof window !== "undefined") {
-    const token = localStorage.getItem("bagirasa_token")
+    let token = localStorage.getItem("bagirasa_token")
+
+    // Pakai access token terbaru dari Supabase (auto-refresh & level MFA terkini)
+    const supabase = getSupabaseClient()
+    if (supabase && token && token !== "dev-token") {
+      const { data } = await supabase.auth.getSession()
+      const fresh = data.session?.access_token
+      if (fresh && fresh !== token) {
+        token = fresh
+        localStorage.setItem("bagirasa_token", fresh)
+      }
+    }
+
     const isDevToken = token === "dev-token"
 
     if (token && !isDevToken) {

@@ -26,6 +26,7 @@ export interface UserProfile {
   id: string
   role: UserRole
   full_name: string
+  username?: string | null
   email?: string
   phone?: string
   address?: string

@@ -52,15 +52,41 @@ export async function fetchProfile(userId: string): Promise<UserProfile | null> 
   return data as UserProfile
 }
 
-export async function signInWithEmail(email: string, password: string) {
+export const USERNAME_REGEX = /^[a-z0-9_.]{3,30}$/
+const INVALID_LOGIN = "Username/email atau password salah"
+
+/**
+ * Login Supabase dengan email ATAU username.
+ * Username diproses di backend (email tidak pernah dikirim ke browser),
+ * lalu sesi yang dikembalikan dipasang ke client Supabase.
+ */
+export async function passwordSignIn(identifier: string, password: string) {
   const supabase = getSupabaseClient()
-  if (!isSupabaseConfigured || !supabase) {
-    return signInDevFallback(email)
+  if (!supabase) throw new Error("Supabase belum dikonfigurasi")
+
+  const id = identifier.trim()
+  if (id.includes("@")) {
+    const { data, error } = await supabase.auth.signInWithPassword({ email: id, password })
+    if (error || !data.session) throw new Error(INVALID_LOGIN)
+    return data
   }
 
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-  if (error) throw new Error(error.message)
-  if (!data.session) throw new Error("Sesi login tidak tersedia")
+  const res = await authApi.loginWithUsername({ username: id.toLowerCase(), password })
+  const { accessToken, refreshToken } = res.data.data
+  const { data, error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+  if (error || !data.session || !data.user) throw new Error(INVALID_LOGIN)
+  return { user: data.user, session: data.session }
+}
+
+/** @param identifier email atau username */
+export async function signInWithEmail(identifier: string, password: string) {
+  const supabase = getSupabaseClient()
+  if (!isSupabaseConfigured || !supabase) {
+    return signInDevFallback(identifier)
+  }
+
+  const data = await passwordSignIn(identifier, password)
+  const email = data.user.email ?? identifier
 
   let profile = await fetchProfile(data.user.id)
   if (!profile) {
@@ -83,6 +109,7 @@ export async function signInWithEmail(email: string, password: string) {
 
 export async function signUpWithEmail(payload: {
   email: string
+  username: string
   password: string
   fullName: string
   phone: string
@@ -92,6 +119,7 @@ export async function signUpWithEmail(payload: {
   try {
     await authApi.register({
       email: payload.email,
+      username: payload.username,
       password: payload.password,
       fullName: payload.fullName,
       phone: payload.phone,

@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   role TEXT NOT NULL CHECK (role IN ('donor', 'recipient', 'admin')),
   full_name TEXT NOT NULL DEFAULT '',
+  username TEXT CHECK (username IS NULL OR username ~ '^[a-z0-9_.]{3,30}$'),
   email TEXT,
   phone TEXT,
   address TEXT,
@@ -17,6 +18,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS profiles_username_unique ON public.profiles (lower(username));
 
 -- =============================================================================
 -- DONATIONS
@@ -174,13 +177,16 @@ CREATE TABLE IF NOT EXISTS public.notifications (
 -- =============================================================================
 -- Trigger: auto-create profile on signup (optional — set di Supabase Dashboard)
 -- =============================================================================
+-- Role admin TIDAK bisa didapat lewat signup; buat admin via `npm run create-admin` di backend.
+-- Lihat juga supabase/migration-admin-security.sql (proteksi kolom role/status).
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
   INSERT INTO public.profiles (id, role, full_name, email, phone, address)
   VALUES (
     NEW.id,
-    COALESCE(NEW.raw_user_meta_data->>'role', 'donor'),
+    CASE WHEN NEW.raw_user_meta_data->>'role' IN ('donor', 'recipient')
+         THEN NEW.raw_user_meta_data->>'role' ELSE 'donor' END,
     COALESCE(NEW.raw_user_meta_data->>'full_name', ''),
     NEW.email,
     NEW.raw_user_meta_data->>'phone',
