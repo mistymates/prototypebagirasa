@@ -1,297 +1,191 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Heart, Users, TrendingUp, Leaf, ArrowRight, CheckCircle2 } from "lucide-react"
+import { SiteFooter, SiteHeader } from "@/components/site-chrome"
+import { ShieldCheck, Store, Truck } from "lucide-react"
+
+const STEPS = [
+  {
+    title: "Donatur mengunggah makanan",
+    body: "Foto, jumlah porsi, batas layak konsumsi, dan lokasi pengambilan.",
+  },
+  {
+    title: "Admin memeriksa kelayakan",
+    body: "Makanan yang tidak layak konsumsi ditolak sebelum tampil ke penerima.",
+  },
+  {
+    title: "Penerima mengajukan permohonan",
+    body: "Pilih ambil sendiri ke lokasi donatur, atau minta diantar ke alamat Anda.",
+  },
+  {
+    title: "Penerima mengonfirmasi",
+    body: "Setelah makanan sampai, penerima mengonfirmasi dan memberi ulasan untuk donatur.",
+  },
+]
+
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen">
-      {/* Navigation */}
-      <nav className="border-b bg-card sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Heart className="w-8 h-8 text-primary" fill="currentColor" />
-            <span className="text-xl font-bold text-foreground">BagiRasa</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <Link href="/login">
-              <Button variant="outline" size="sm">
-                Masuk
+    <div className="min-h-screen bg-background text-foreground">
+      <SiteHeader />
+
+      <main>
+        {/* Hero */}
+        <section className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[1.08fr_0.92fr] lg:px-8 lg:pb-28">
+          <div>
+            <h1 className="max-w-[16ch] text-[2.6rem] font-extrabold leading-[1.04] tracking-[-0.035em] text-daun sm:text-6xl">
+              Makanan layak tidak seharusnya berakhir di tempat sampah.
+            </h1>
+            <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-muted-foreground">
+              BagiRasa mempertemukan warung, katering, dan rumah tangga yang punya makanan berlebih dengan orang yang
+              membutuhkannya. Setiap donasi diperiksa admin, lalu diambil sendiri atau diantar donatur.
+            </p>
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+              <Button asChild size="lg" className="h-12 rounded-full px-7 text-base">
+                <Link href="/register?role=donor">Saya ingin berbagi</Link>
               </Button>
-            </Link>
-            <Link href="/register">
-              <Button size="sm">Daftar</Button>
-            </Link>
-          </div>
-        </div>
-      </nav>
-
-      {/* Hero Section */}
-      <section className="relative py-20 sm:py-32 bg-gradient-to-b from-secondary to-background">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid md:grid-cols-2 gap-12 items-center">
-            <div>
-              <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground mb-6">
-                Bagikan Rasa Peduli, Kurangi Food Waste
-              </h1>
-              <p className="text-lg text-muted-foreground mb-8">
-                BagiRasa menghubungkan donatur makanan dengan penerima yang membutuhkan. Verifikasi transparan,
-                distribusi efisien, dan dampak sosial nyata.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-4">
-                <Link href="/register?role=donor">
-                  <Button size="lg" className="w-full sm:w-auto">
-                    Mulai Donasi <ArrowRight className="w-4 h-4 ml-2" />
-                  </Button>
-                </Link>
-                <Link href="/register?role=recipient">
-                  <Button size="lg" variant="outline" className="w-full sm:w-auto bg-transparent">
-                    Saya Butuh Bantuan
-                  </Button>
-                </Link>
-              </div>
+              <Button asChild size="lg" variant="outline" className="h-12 rounded-full border-daun/25 bg-transparent px-7 text-base">
+                <Link href="/register?role=recipient">Saya membutuhkan makanan</Link>
+              </Button>
             </div>
-            <div className="relative">
-              <div className="aspect-square rounded-2xl bg-primary/10 flex items-center justify-center">
-                <div className="text-center">
-                  <Leaf className="w-32 h-32 text-primary/40 mx-auto mb-4" />
-                  <p className="text-muted-foreground">Ekosistem Donasi Makanan Terintegrasi</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section className="py-20 sm:py-32">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl sm:text-4xl font-bold text-foreground mb-4">Tiga Peran, Satu Misi</h2>
-            <p className="text-lg text-muted-foreground">
-              Platform yang dirancang untuk semua pihak yang peduli pada food security
+            <p className="mt-5 text-sm text-muted-foreground">
+              Sudah punya akun?{" "}
+              <Link href="/login" className="font-semibold text-hijau underline-offset-4 hover:underline">
+                Masuk
+              </Link>
             </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-8">
-            {/* Donor Card */}
-            <Card className="border-l-4 border-l-primary">
-              <CardHeader>
-                <Heart className="w-8 h-8 text-primary mb-2" />
-                <CardTitle>Untuk Donatur</CardTitle>
-                <CardDescription>Berbagi dengan mudah dan terpercaya</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-3">
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">Form donasi lengkap dan mudah</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">Lacak donasi real-time</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">Verifikasi transparan</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">Feedback dari penerima</span>
-                  </li>
-                </ul>
-              </CardContent>
-            </Card>
-
-            {/* Recipient Card */}
-            <Card className="border-l-4 border-l-primary">
-              <CardHeader>
-                <Users className="w-8 h-8 text-primary mb-2" />
-                <CardTitle>Untuk Penerima</CardTitle>
-                <CardDescription>Akses donasi berkualitas terverifikasi</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-3">
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">Cari donasi berdasar lokasi</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">Ajukan permohonan donasi</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">Konfirmasi penerimaan mudah</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">Kelola riwayat donasi</span>
-                  </li>
-                </ul>
-              </CardContent>
-            </Card>
-
-            {/* Admin Card */}
-            <Card className="border-l-4 border-l-primary">
-              <CardHeader>
-                <TrendingUp className="w-8 h-8 text-primary mb-2" />
-                <CardTitle>Untuk Admin</CardTitle>
-                <CardDescription>Kelola ekosistem dengan kontrol penuh</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-3">
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">Verifikasi donasi & pengguna</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">Manajemen distribusi</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">Monitoring real-time</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                    <span className="text-sm">Laporan & statistik komprehensif</span>
-                  </li>
-                </ul>
-              </CardContent>
-            </Card>
+          {/* Ilustrasi dari logo BagiRasa + dua cara serah terima yang tersedia */}
+          <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+            <div className="relative flex aspect-[5/4] items-center justify-center overflow-hidden rounded-[2rem] bg-sage-soft">
+              <span aria-hidden className="relative block aspect-square w-[68%] max-w-[340px] overflow-hidden rounded-full bg-card">
+                <img
+                  src="/BagiRasa_logo.png"
+                  alt=""
+                  className="absolute max-w-none"
+                  style={{ width: "208%", top: "-50%", left: "2%" }}
+                />
+              </span>
+            </div>
+            <div
+              className="step-on absolute -left-2 top-6 flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-[0_16px_40px_-24px_rgba(23,54,42,0.5)] sm:-left-6"
+              style={{ animationDelay: "250ms" }}
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sage-soft text-hijau">
+                <Store className="h-4.5 w-4.5" />
+              </span>
+              <span className="text-sm leading-tight">
+                <span className="block font-bold text-daun">Ambil sendiri</span>
+                <span className="text-muted-foreground">ke lokasi donatur</span>
+              </span>
+            </div>
+            <div
+              className="step-on absolute -right-2 bottom-6 flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-[0_16px_40px_-24px_rgba(23,54,42,0.5)] sm:-right-6"
+              style={{ animationDelay: "700ms" }}
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-kuning/30 text-daun">
+                <Truck className="h-4.5 w-4.5" />
+              </span>
+              <span className="text-sm leading-tight">
+                <span className="block font-bold text-daun">Diantar donatur</span>
+                <span className="text-muted-foreground">ke alamat penerima</span>
+              </span>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Impact Section */}
-      <section className="py-20 sm:py-32 bg-secondary">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-3xl sm:text-4xl font-bold text-foreground mb-12 text-center">Dampak Sosial</h2>
-          <div className="grid md:grid-cols-4 gap-6">
-            <Card>
-              <CardContent className="pt-6">
-                <div className="text-center">
-                  <div className="text-4xl font-bold text-primary mb-2">1,234</div>
-                  <p className="text-sm text-muted-foreground">Makanan Terselamatkan</p>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-6">
-                <div className="text-center">
-                  <div className="text-4xl font-bold text-primary mb-2">856</div>
-                  <p className="text-sm text-muted-foreground">Orang Terbantu</p>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-6">
-                <div className="text-center">
-                  <div className="text-4xl font-bold text-primary mb-2">324</div>
-                  <p className="text-sm text-muted-foreground">Donatur Aktif</p>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-6">
-                <div className="text-center">
-                  <div className="text-4xl font-bold text-primary mb-2">42 Ton</div>
-                  <p className="text-sm text-muted-foreground">Limbah Berkurang</p>
-                </div>
-              </CardContent>
-            </Card>
+        {/* Cara kerja — urutan nyata, jadi diberi nomor */}
+        <section id="cara-kerja" className="scroll-mt-20 border-y border-border bg-card">
+          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
+            <h2 className="max-w-[22ch] text-3xl font-extrabold tracking-[-0.025em] text-daun sm:text-4xl">
+              Dari dapur donatur sampai ke meja penerima
+            </h2>
+            <p className="mt-4 max-w-[38rem] text-muted-foreground">
+              Empat langkah, dan setiap pihak bisa melihat status donasi di setiap langkahnya.
+            </p>
+            <ol className="mt-12 grid gap-10 md:grid-cols-4 md:gap-6">
+              {STEPS.map((step, i) => (
+                <li key={step.title} className="relative">
+                  {i < STEPS.length - 1 && (
+                    <span aria-hidden className="absolute left-12 right-0 top-5 hidden h-px bg-border md:block" />
+                  )}
+                  <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-daun text-sm font-bold text-nasi">
+                    {i + 1}
+                  </span>
+                  <h3 className="mt-5 font-bold text-daun">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+                </li>
+              ))}
+            </ol>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* CTA Section */}
-      <section className="py-16 bg-primary text-primary-foreground">
-        <div className="max-w-2xl mx-auto text-center px-4">
-          <h2 className="text-3xl font-bold mb-4">Siap Membuat Perbedaan?</h2>
-          <p className="mb-8 text-primary-foreground/90">
-            Bergabunglah dengan komunitas BagiRasa dan tunjukkan kepedulian Anda terhadap food security
+        {/* Dua peran */}
+        <section id="peran" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
+          <div className="grid overflow-hidden rounded-[2rem] lg:grid-cols-2">
+            <div id="donatur" className="scroll-mt-24 bg-daun p-8 text-nasi sm:p-12">
+              <h2 className="text-3xl font-extrabold tracking-[-0.025em]">Punya makanan berlebih?</h2>
+              <ul className="mt-6 space-y-3 text-nasi/85">
+                <li>Unggah donasi dalam beberapa menit, lengkap dengan foto dan batas layak konsumsi.</li>
+                <li>Pilih yang paling mudah: penerima datang mengambil, atau Anda yang mengantar.</li>
+                <li>Lihat siapa yang menerima, kapan diambil, dan ulasan dari mereka.</li>
+              </ul>
+              <Button asChild size="lg" className="mt-9 h-12 rounded-full bg-kuning px-7 text-base text-daun hover:bg-kuning/90">
+                <Link href="/register?role=donor">Daftar sebagai donatur</Link>
+              </Button>
+            </div>
+            <div id="penerima" className="scroll-mt-24 bg-sage-soft p-8 sm:p-12">
+              <h2 className="text-3xl font-extrabold tracking-[-0.025em] text-daun">Membutuhkan makanan?</h2>
+              <ul className="mt-6 space-y-3 text-daun/80">
+                <li>Lihat donasi yang sudah diperiksa admin dan masih layak dikonsumsi.</li>
+                <li>Ajukan permohonan dengan alasan singkat dan jumlah orang yang akan makan.</li>
+                <li>Ambil sendiri ke lokasi donatur, atau minta diantar ke alamat Anda.</li>
+              </ul>
+              <Button asChild size="lg" className="mt-9 h-12 rounded-full px-7 text-base">
+                <Link href="/register?role=recipient">Daftar sebagai penerima</Link>
+              </Button>
+            </div>
+          </div>
+
+          <p className="mt-8 flex items-start gap-3 text-sm text-muted-foreground sm:items-center">
+            <ShieldCheck className="h-5 w-5 flex-shrink-0 text-hijau" />
+            Setiap donasi dan setiap permohonan diperiksa admin BagiRasa sebelum diteruskan.
           </p>
-          <Link href="/register">
-            <Button size="lg" variant="secondary" className="w-full sm:w-auto">
-              Mulai Sekarang
-            </Button>
-          </Link>
-        </div>
-      </section>
+        </section>
 
-      {/* Footer */}
-      <footer className="border-t py-12 bg-card">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid md:grid-cols-4 gap-8 mb-8">
+        {/* Penutup */}
+        <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-6 lg:px-8">
+          <div className="flex flex-col items-center gap-8 rounded-[2rem] border border-border bg-card px-6 py-14 text-center sm:px-12">
+            {/* Hanya ilustrasi tangan & nasi kotak dari logo, tanpa wordmark */}
+            <span aria-hidden className="relative block h-40 w-40 overflow-hidden">
+              <img
+                src="/BagiRasa_logo.png"
+                alt=""
+                className="absolute max-w-none"
+                style={{ width: 333, height: 333, left: 0, top: -87 }}
+              />
+            </span>
             <div>
-              <div className="flex items-center gap-2 mb-4">
-                <Heart className="w-6 h-6 text-primary" fill="currentColor" />
-                <span className="font-bold text-foreground">BagiRasa</span>
-              </div>
-              <p className="text-sm text-muted-foreground">Mengurangi food waste, meningkatkan food security</p>
+              <h2 className="text-3xl font-extrabold tracking-[-0.025em] text-daun sm:text-4xl">
+                Mulai dari satu kotak nasi.
+              </h2>
+              <p className="mx-auto mt-4 max-w-[32rem] text-muted-foreground">
+                Daftar gratis, lalu unggah donasi pertama Anda atau cari makanan yang tersedia di sekitar Anda.
+              </p>
             </div>
-            <div>
-              <h4 className="font-semibold text-foreground mb-4">Platform</h4>
-              <ul className="space-y-2 text-sm text-muted-foreground">
-                <li>
-                  <Link href="#" className="hover:text-foreground transition">
-                    Tentang Kami
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground transition">
-                    Fitur
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground transition">
-                    FAQ
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-semibold text-foreground mb-4">Komunitas</h4>
-              <ul className="space-y-2 text-sm text-muted-foreground">
-                <li>
-                  <Link href="#" className="hover:text-foreground transition">
-                    Blog
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground transition">
-                    Cerita Sukses
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground transition">
-                    Hubungi Kami
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-semibold text-foreground mb-4">Legal</h4>
-              <ul className="space-y-2 text-sm text-muted-foreground">
-                <li>
-                  <Link href="#" className="hover:text-foreground transition">
-                    Privasi
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground transition">
-                    Syarat Layanan
-                  </Link>
-                </li>
-              </ul>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Button asChild size="lg" className="h-12 rounded-full px-7 text-base">
+                <Link href="/register?role=donor">Saya ingin berbagi</Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="h-12 rounded-full border-daun/25 bg-transparent px-7 text-base">
+                <Link href="/register?role=recipient">Saya membutuhkan makanan</Link>
+              </Button>
             </div>
           </div>
-          <div className="border-t pt-8 text-center text-sm text-muted-foreground">
-            <p>&copy; 2025 BagiRasa. Semua hak dilindungi.</p>
-          </div>
-        </div>
-      </footer>
+        </section>
+      </main>
+
+      <SiteFooter />
     </div>
   )
 }

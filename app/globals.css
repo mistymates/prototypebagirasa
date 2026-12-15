@@ -1,53 +1,56 @@
-/* 
-CHANGE > Updated color scheme for BagiRasa 
-with green social impact colors 
-*/
-
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #1f2937;
+  /* Palet BagiRasa — diambil dari logo (nasi kotak hijau sage) */
+  --nasi: #fbfcf8;
+  --daun: #17362a;
+  --hijau: #2f7a57;
+  --sage: #8cc3a5;
+  --sage-soft: #e6f1ea;
+  --kuning: #f4b942;
+
+  --background: var(--nasi);
+  --foreground: var(--daun);
   --card: #ffffff;
-  --card-foreground: #1f2937;
+  --card-foreground: var(--daun);
   --popover: #ffffff;
-  --popover-foreground: #1f2937;
-  --primary: #10b981;
+  --popover-foreground: var(--daun);
+  --primary: var(--hijau);
   --primary-foreground: #ffffff;
-  --secondary: #f0fdf4;
-  --secondary-foreground: #047857;
-  --muted: #f3f4f6;
-  --muted-foreground: #6b7280;
-  --accent: #dcfce7;
-  --accent-foreground: #166534;
-  --destructive: #ef4444;
+  --secondary: #f1f6f1;
+  --secondary-foreground: #1f5a40;
+  --muted: #eef3ee;
+  --muted-foreground: #5a6b62;
+  --accent: var(--sage-soft);
+  --accent-foreground: #1f5a40;
+  --destructive: #c2410c;
   --destructive-foreground: #ffffff;
-  --border: #e5e7eb;
-  --input: #e5e7eb;
-  --ring: #10b981;
-  --chart-1: #10b981;
-  --chart-2: #059669;
-  --chart-3: #047857;
-  --chart-4: #065f46;
-  --chart-5: #064e3b;
-  --radius: 0.375rem;
-  --sidebar: #f9fafb;
-  --sidebar-foreground: #1f2937;
-  --sidebar-primary: #10b981;
+  --border: #dde7df;
+  --input: #d3dfd6;
+  --ring: var(--hijau);
+  --chart-1: #2f7a57;
+  --chart-2: #8cc3a5;
+  --chart-3: #f4b942;
+  --chart-4: #1f5a40;
+  --chart-5: #c7ddcf;
+  --radius: 0.75rem;
+  --sidebar: #f4f8f4;
+  --sidebar-foreground: var(--daun);
+  --sidebar-primary: var(--hijau);
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #dcfce7;
-  --sidebar-accent-foreground: #166534;
-  --sidebar-border: #e5e7eb;
-  --sidebar-ring: #10b981;
+  --sidebar-accent: var(--sage-soft);
+  --sidebar-accent-foreground: #1f5a40;
+  --sidebar-border: #dde7df;
+  --sidebar-ring: var(--hijau);
   --shadow-x: 0px;
   --shadow-y: 1px;
-  --shadow-blur: 2px;
+  --shadow-blur: 3px;
   --shadow-spread: 0px;
-  --shadow-opacity: 0.05;
-  --shadow-color: #000000;
+  --shadow-opacity: 0.06;
+  --shadow-color: #17362a;
 }
 
 .dark {
@@ -57,9 +60,9 @@ with green social impact colors
   --card-foreground: #e5e7eb;
   --popover: #1e293b;
   --popover-foreground: #e5e7eb;
-  --primary: #10b981;
-  --primary-foreground: #ffffff;
-  --secondary: #064e3b;
+  --primary: #4fa77c;
+  --primary-foreground: #0d241b;
+  --secondary: #1c3a2e;
   --secondary-foreground: #dcfce7;
   --muted: #334155;
   --muted-foreground: #cbd5e1;
@@ -92,8 +95,14 @@ with green social impact colors
 }
 
 @theme inline {
-  --font-sans: "Inter", "Inter Fallback";
-  --font-mono: "Geist Mono", "Geist Mono Fallback";
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-nasi: var(--nasi);
+  --color-daun: var(--daun);
+  --color-hijau: var(--hijau);
+  --color-sage: var(--sage);
+  --color-sage-soft: var(--sage-soft);
+  --color-kuning: var(--kuning);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -130,7 +139,6 @@ with green social impact colors
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-serif: "Source Serif 4", "Source Serif 4 Fallback";
 
   --shadow-2xs: var(--shadow-x) var(--shadow-y)
     color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 100%), transparent);
@@ -166,5 +174,25 @@ with green social impact colors
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* Satu-satunya animasi otomatis: status kartu donasi di hero menyala berurutan */
+@keyframes step-on {
+  from {
+    opacity: 0.35;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.step-on {
+  animation: step-on 500ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-on {
+    animation: none;
   }
 }

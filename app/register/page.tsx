@@ -4,6 +4,7 @@ import type React from "react"
 
 import { useState } from "react"
 import Link from "next/link"
+import { BrandLogo } from "@/components/brand-logo"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -129,7 +130,10 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen bg-secondary flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
-        <Card>
+        <Link href="/" aria-label="BagiRasa, beranda" className="mx-auto mb-6 block w-fit rounded-md">
+          <BrandLogo width={150} />
+        </Link>
+        <Card className="rounded-2xl shadow-[0_24px_60px_-34px_rgba(23,54,42,0.4)]">
           <CardHeader className="space-y-1">
             <CardTitle className="text-2xl">Daftar di BagiRasa</CardTitle>
             <CardDescription>Buat akun baru untuk bergabung dengan ekosistem donasi makanan</CardDescription>

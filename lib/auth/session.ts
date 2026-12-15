@@ -54,6 +54,8 @@ export async function fetchProfile(userId: string): Promise<UserProfile | null> 
 
 export const USERNAME_REGEX = /^[a-z0-9_.]{3,30}$/
 const INVALID_LOGIN = "Username/email atau password salah"
+const NETWORK_ERROR =
+  "Tidak dapat terhubung ke server autentikasi. Periksa koneksi internet Anda, lalu coba lagi."
 
 /**
  * Login Supabase dengan email ATAU username.
@@ -66,7 +68,15 @@ export async function passwordSignIn(identifier: string, password: string) {
 
   const id = identifier.trim()
   if (id.includes("@")) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email: id, password })
+    let result: Awaited<ReturnType<typeof supabase.auth.signInWithPassword>>
+    try {
+      result = await supabase.auth.signInWithPassword({ email: id, password })
+    } catch {
+      throw new Error(NETWORK_ERROR)
+    }
+    const { data, error } = result
+    // Gangguan jaringan (status 0 / fetch gagal) dibedakan dari password salah
+    if (error && (error.status === 0 || /fetch/i.test(error.message))) throw new Error(NETWORK_ERROR)
     if (error || !data.session) throw new Error(INVALID_LOGIN)
     return data
   }
