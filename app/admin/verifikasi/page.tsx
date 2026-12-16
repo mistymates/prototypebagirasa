@@ -37,10 +37,10 @@ export default function VerificationPage() {
   return (
     <>
       <Navbar userRole="admin" />
-      <div className="min-h-screen bg-secondary">
+      <div className="min-h-screen app-canvas">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="mb-8">
-            <h1 className="text-3xl font-bold text-foreground">Verifikasi Donasi</h1>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-daun">Verifikasi Donasi</h1>
             <p className="text-muted-foreground">
               Periksa kelayakan makanan. Hanya donasi terverifikasi yang masuk ke sistem distribusi.
             </p>

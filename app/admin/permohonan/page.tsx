@@ -97,12 +97,12 @@ export default function AdminRequestsPage() {
   return (
     <>
       <Navbar userRole="admin" />
-      <div className="min-h-screen bg-secondary">
+      <div className="min-h-screen app-canvas">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="flex items-start justify-between mb-8">
             <div>
               <div className="flex items-center gap-3 mb-1">
-                <h1 className="text-3xl font-bold text-foreground">Verifikasi Permohonan</h1>
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-daun">Verifikasi Permohonan</h1>
                 {isLive ? (
                   <span className="flex items-center gap-1.5 text-xs font-medium text-green-700 bg-green-100 px-2 py-1 rounded-full">
                     <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse inline-block" />

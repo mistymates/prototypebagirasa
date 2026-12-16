@@ -129,11 +129,11 @@ export default function DonationAvailablePage() {
   return (
     <>
       <Navbar userRole={userRole} userName={userName} />
-      <div className="min-h-screen bg-secondary">
+      <div className="min-h-screen app-canvas">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Header */}
           <div className="mb-6">
-            <h1 className="text-3xl font-bold text-foreground">Donasi Makanan Tersedia</h1>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-daun">Donasi Makanan Tersedia</h1>
             <p className="text-muted-foreground">
               Hanya donasi yang sudah diverifikasi admin dan dinyatakan layak konsumsi
             </p>
@@ -249,9 +249,9 @@ export default function DonationAvailablePage() {
               {filteredDonations.map((donation) => (
                 <Card
                   key={donation.id}
-                  className="hover:shadow-lg transition flex flex-col overflow-hidden"
+                  className="pt-0 hover:border-sage transition flex flex-col overflow-hidden"
                 >
-                  <div className="w-full h-40 bg-muted overflow-hidden">
+                  <div className="w-full h-44 bg-muted overflow-hidden">
                     <img
                       src={donation.image || "/placeholder.svg"}
                       alt={donation.foodName}

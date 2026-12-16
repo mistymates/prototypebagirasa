@@ -42,15 +42,15 @@ export default function DonationHistoryPage() {
   return (
     <>
       <Navbar userRole="donor" />
-      <div className="min-h-screen bg-secondary">
+      <div className="min-h-screen app-canvas">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Header */}
           <div className="mb-8">
-            <Link href="/donor/dashboard" className="inline-flex items-center gap-2 text-primary hover:underline mb-4">
+            <Link href="/donor/dashboard" className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3.5 py-1.5 text-sm font-medium text-daun shadow-sm transition hover:border-sage mb-5">
               <ArrowLeft className="w-4 h-4" />
               Kembali
             </Link>
-            <h1 className="text-3xl font-bold text-foreground">Riwayat Donasi</h1>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-daun">Riwayat Donasi</h1>
             <p className="text-muted-foreground">Kelola dan pantau semua donasi Anda</p>
             {error && <p className="text-sm text-amber-600 mt-2">{error}</p>}
           </div>

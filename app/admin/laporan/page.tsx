@@ -81,12 +81,12 @@ export default function ReportsPage() {
   return (
     <>
       <Navbar userRole="admin" />
-      <div className="min-h-screen bg-secondary">
+      <div className="min-h-screen app-canvas">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Header */}
           <div className="flex items-center justify-between mb-8">
             <div>
-              <h1 className="text-3xl font-bold text-foreground">Laporan & Statistik</h1>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-daun">Laporan & Statistik</h1>
               <p className="text-muted-foreground">Analisis menyeluruh performa platform BagiRasa</p>
             </div>
             <Button className="gap-2">

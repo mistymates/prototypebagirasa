@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import Link from "next/link"
-import { Plus, TrendingUp, Users, CheckCircle2, AlertCircle, ArrowRight } from "lucide-react"
+import { Plus, Package, PackageCheck, ShieldCheck, Clock, ArrowRight } from "lucide-react"
+import { DashboardHero, EmptyState, StatCard } from "@/components/app-ui"
 import { useDonations } from "@/lib/hooks/use-donations"
 import { useAuth } from "@/lib/hooks/use-auth"
 import type { Donation } from "@/lib/donations/types"
@@ -18,13 +19,6 @@ export default function DonorDashboard() {
   const verified = donations.filter((d) => d.status === "verified").length
   const pending = donations.filter((d) => d.status === "pending").length
   const completed = donations.filter((d) => ["diterima", "dikirim"].includes(d.status)).length
-
-  const stats = [
-    { label: "Total Donasi", value: String(total), icon: TrendingUp, color: "text-primary" },
-    { label: "Terverifikasi", value: String(verified), icon: CheckCircle2, color: "text-green-600" },
-    { label: "Selesai / Dikirim", value: String(completed), icon: Users, color: "text-blue-600" },
-    { label: "Pending", value: String(pending), icon: AlertCircle, color: "text-amber-600" },
-  ]
 
   const recentDonations = donations.slice(0, 5)
   const activeDonations = donations.filter((d) =>
@@ -58,58 +52,51 @@ export default function DonorDashboard() {
     return map[status] ?? status
   }
 
+  const v = (n: number) => (!ready ? "…" : n)
+
   return (
     <>
       <Navbar userRole="donor" />
-      <div className="min-h-screen bg-secondary">
+      <div className="min-h-screen app-canvas">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
-            <div>
-              <h1 className="text-3xl font-bold text-foreground">Dashboard Donatur</h1>
-              <p className="text-muted-foreground">
-                Halo, {userName}! Pantau aktivitas donasi Anda
-              </p>
-              {error && <p className="text-sm text-amber-600 mt-1">{error}</p>}
-            </div>
-            <Link href="/donor/donasi-baru">
-              <Button className="mt-4 sm:mt-0">
-                <Plus className="w-4 h-4 mr-2" />
-                Donasi Baru
-              </Button>
-            </Link>
+          <DashboardHero
+            role="Donatur"
+            name={userName}
+            description="Pantau donasi Anda dari verifikasi sampai diterima oleh penerima."
+            actions={
+              <>
+                <Button asChild className="bg-kuning text-daun hover:bg-kuning/90">
+                  <Link href="/donor/donasi-baru">
+                    <Plus className="w-4 h-4" />
+                    Donasi baru
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white">
+                  <Link href="/donor/permintaan">Permintaan masuk</Link>
+                </Button>
+              </>
+            }
+          >
+            {error && <p className="mt-3 text-sm text-kuning">{error}</p>}
+          </DashboardHero>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <StatCard label="Total donasi" value={v(total)} icon={Package} tone="green" />
+            <StatCard label="Terverifikasi" value={v(verified)} icon={ShieldCheck} tone="blue" />
+            <StatCard label="Dikirim / diterima" value={v(completed)} icon={PackageCheck} tone="green" />
+            <StatCard label="Menunggu verifikasi" value={v(pending)} icon={Clock} tone="amber" />
           </div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            {stats.map((stat, idx) => {
-              const Icon = stat.icon
-              return (
-                <Card key={idx}>
-                  <CardContent className="pt-6">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-muted-foreground">{stat.label}</p>
-                        <p className="text-2xl font-bold text-foreground mt-1">
-                          {!ready ? "…" : stat.value}
-                        </p>
-                      </div>
-                      <Icon className={`w-8 h-8 ${stat.color} opacity-20`} />
-                    </div>
-                  </CardContent>
-                </Card>
-              )
-            })}
-          </div>
-
-          <Tabs defaultValue="recent" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="recent">Donasi Terbaru</TabsTrigger>
-              <TabsTrigger value="active">Sedang Berlangsung</TabsTrigger>
+          <Tabs defaultValue="recent" className="w-full gap-4">
+            <TabsList className="grid w-full grid-cols-3 sm:w-[520px]">
+              <TabsTrigger value="recent">Donasi terbaru</TabsTrigger>
+              <TabsTrigger value="active">Sedang berlangsung</TabsTrigger>
               <TabsTrigger value="completed">Selesai</TabsTrigger>
             </TabsList>
 
             <TabsContent value="recent">
               <DonationList
-                title="Donasi Terbaru"
+                title="Donasi terbaru"
                 description="Riwayat donasi Anda yang paling baru"
                 items={recentDonations}
                 ready={ready}
@@ -121,7 +108,7 @@ export default function DonorDashboard() {
 
             <TabsContent value="active">
               <DonationList
-                title="Sedang Berlangsung"
+                title="Sedang berlangsung"
                 description="Donasi yang masih dalam proses"
                 items={activeDonations}
                 ready={ready}
@@ -176,31 +163,32 @@ function DonationList({
         {!ready ? (
           <p className="text-center py-8 text-muted-foreground">Memuat...</p>
         ) : items.length === 0 ? (
-          <p className="text-center py-12 text-muted-foreground">{emptyMessage}</p>
+          <EmptyState icon={Package} title={emptyMessage} />
         ) : (
-          <div className="space-y-4">
+          <div className="divide-y divide-border/80">
             {items.map((donation) => (
               <div
                 key={donation.id}
-                className="flex items-center justify-between p-4 border rounded-lg hover:bg-secondary transition"
+                className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
               >
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
-                    <h4 className="font-semibold text-foreground">{donation.foodName}</h4>
-                    <span className={`text-xs px-2 py-1 rounded-full ${getStatusColor(donation.status)}`}>
+                    <h4 className="font-semibold text-daun">{donation.foodName}</h4>
+                    <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${getStatusColor(donation.status)}`}>
                       {getStatusLabel(donation.status)}
                     </span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    {donation.quantity} • {donation.recipient ?? "—"}
+                    {donation.quantity} · {donation.recipient ?? "Belum ada penerima"}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">{donation.submittedDate}</p>
                 </div>
-                <Link href={`/donor/lacakan/${donation.id}`}>
-                  <Button variant="ghost" size="sm">
+                <Button asChild variant="outline" size="sm" className="shrink-0">
+                  <Link href={`/donor/lacakan/${donation.id}`}>
+                    Lacak
                     <ArrowRight className="w-4 h-4" />
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </div>
             ))}
           </div>

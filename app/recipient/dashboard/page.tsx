@@ -3,11 +3,23 @@
 import { useEffect, useState } from "react"
 import { Navbar } from "@/components/navbar"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Link from "next/link"
-import { Heart, MapPin, Calendar, Users, TrendingUp, ArrowRight, Loader2, AlertCircle } from "lucide-react"
+import {
+  Heart,
+  MapPin,
+  Package,
+  PackageCheck,
+  Clock,
+  ClipboardList,
+  Search,
+  ArrowRight,
+  Loader2,
+  AlertCircle,
+} from "lucide-react"
+import { DashboardHero, EmptyState, StatCard } from "@/components/app-ui"
 import { recipientApi, type DonationRequest } from "@/lib/api/recipient"
 import { useAuth } from "@/lib/hooks/use-auth"
 import type { Donation } from "@/lib/donations/types"
@@ -37,59 +49,44 @@ export default function RecipientDashboard() {
   const receivedCount = requests.filter((r) => r.status === "diterima").length
   const activeCount = requests.filter((r) => ["pending", "approved"].includes(r.status)).length
 
-  const stats = [
-    { label: "Donasi Diterima", value: loadingRequests ? "..." : String(receivedCount), icon: Heart, color: "text-red-600" },
-    { label: "Permohonan Aktif", value: loadingRequests ? "..." : String(activeCount), icon: Users, color: "text-blue-600" },
-    { label: "Total Permohonan", value: loadingRequests ? "..." : String(requests.length), icon: TrendingUp, color: "text-green-600" },
-  ]
+  const loadingValue = (v: number) => (loadingRequests ? "…" : v)
 
   return (
     <>
       <Navbar userRole={userRole} userName={userName} />
-      <div className="min-h-screen bg-secondary">
+      <div className="min-h-screen app-canvas">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
-            <div>
-              <h1 className="text-3xl font-bold text-foreground">Dashboard Penerima</h1>
-              <p className="text-muted-foreground">Temukan donasi makanan di sekitar Anda</p>
-            </div>
-            <Link href="/recipient/permohonan">
-              <Button className="mt-4 sm:mt-0 bg-transparent" variant="outline">
-                <Heart className="w-4 h-4 mr-2" />
-                Ajukan Permohonan
-              </Button>
-            </Link>
+          <DashboardHero
+            role="Penerima"
+            name={userName}
+            description="Temukan donasi makanan di sekitar Anda dan pantau permohonan yang sudah diajukan."
+            actions={
+              <>
+                <Button asChild className="bg-kuning text-daun hover:bg-kuning/90">
+                  <Link href="/recipient/donasi-tersedia">
+                    <Search className="w-4 h-4" />
+                    Cari donasi
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white">
+                  <Link href="/recipient/permohonan">Permohonan saya</Link>
+                </Button>
+              </>
+            }
+          />
+
+          <div className="grid sm:grid-cols-3 gap-4 mb-8">
+            <StatCard label="Donasi diterima" value={loadingValue(receivedCount)} icon={PackageCheck} tone="green" />
+            <StatCard label="Permohonan aktif" value={loadingValue(activeCount)} icon={Clock} tone="amber" />
+            <StatCard label="Total permohonan" value={loadingValue(requests.length)} icon={ClipboardList} tone="blue" />
           </div>
 
-          {/* Stats Grid */}
-          <div className="grid md:grid-cols-3 gap-4 mb-8">
-            {stats.map((stat, idx) => {
-              const Icon = stat.icon
-              return (
-                <Card key={idx}>
-                  <CardContent className="pt-6">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-muted-foreground">{stat.label}</p>
-                        <p className="text-2xl font-bold text-foreground mt-1">{stat.value}</p>
-                      </div>
-                      <Icon className={`w-8 h-8 ${stat.color} opacity-20`} />
-                    </div>
-                  </CardContent>
-                </Card>
-              )
-            })}
-          </div>
-
-          {/* Tabs */}
-          <Tabs defaultValue="available" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="available">Donasi Tersedia</TabsTrigger>
-              <TabsTrigger value="history">Riwayat Permohonan</TabsTrigger>
+          <Tabs defaultValue="available" className="w-full gap-4">
+            <TabsList className="grid w-full grid-cols-2 sm:w-[420px]">
+              <TabsTrigger value="available">Donasi tersedia</TabsTrigger>
+              <TabsTrigger value="history">Riwayat permohonan</TabsTrigger>
             </TabsList>
 
-            {/* Available Donations */}
             <TabsContent value="available">
               {error && (
                 <Alert variant="destructive" className="mb-4">
@@ -104,67 +101,59 @@ export default function RecipientDashboard() {
                 </div>
               ) : availableDonations.length === 0 ? (
                 <Card>
-                  <CardContent className="pt-6">
-                    <div className="text-center py-12">
-                      <Heart className="w-12 h-12 text-muted-foreground/30 mx-auto mb-3" />
-                      <p className="text-muted-foreground">Belum ada donasi tersedia saat ini</p>
-                    </div>
-                  </CardContent>
+                  <EmptyState
+                    icon={Heart}
+                    title="Belum ada donasi tersedia"
+                    description="Donasi baru muncul di sini setelah diverifikasi admin. Coba cek lagi nanti."
+                  />
                 </Card>
               ) : (
-                <div className="space-y-4">
+                <div className="grid md:grid-cols-2 gap-4">
                   {availableDonations.map((donation) => (
-                    <Card key={donation.id} className="hover:shadow-md transition">
-                      <CardContent className="pt-6">
-                        <div className="flex gap-4">
-                          <div className="w-24 h-24 bg-muted rounded-lg flex-shrink-0 overflow-hidden">
-                            <img
-                              src={donation.image || "/placeholder.svg"}
-                              alt={donation.foodName}
-                              className="w-full h-full object-cover"
-                            />
+                    <Link
+                      key={donation.id}
+                      href={`/recipient/donasi/${donation.id}`}
+                      className="group flex gap-4 rounded-2xl border border-border/80 bg-card p-4 shadow-[0_1px_2px_rgba(23,54,42,0.04),0_10px_28px_-18px_rgba(23,54,42,0.22)] transition hover:border-sage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hijau"
+                    >
+                      <div className="size-28 shrink-0 overflow-hidden rounded-xl bg-muted">
+                        <img
+                          src={donation.image || "/placeholder.svg"}
+                          alt={donation.foodName}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h4 className="truncate text-lg font-bold text-daun">{donation.foodName}</h4>
+                            <p className="truncate text-sm text-muted-foreground">{donation.donor}</p>
                           </div>
-                          <div className="flex-1">
-                            <div className="flex items-start justify-between mb-2">
-                              <div>
-                                <h4 className="font-semibold text-foreground text-lg">{donation.foodName}</h4>
-                                <p className="text-sm text-muted-foreground">{donation.donor}</p>
-                              </div>
-                              <span className="text-xs bg-primary/20 text-primary px-2 py-1 rounded-full">
-                                {donation.expiryDate}
-                              </span>
-                            </div>
-                            <div className="grid grid-cols-3 gap-3 text-sm mb-3">
-                              <div className="flex items-center gap-1">
-                                <Heart className="w-4 h-4 text-muted-foreground" />
-                                <span className="text-muted-foreground">{donation.quantity}</span>
-                              </div>
-                              {donation.distance && (
-                                <div className="flex items-center gap-1">
-                                  <MapPin className="w-4 h-4 text-muted-foreground" />
-                                  <span className="text-muted-foreground">{donation.distance}</span>
-                                </div>
-                              )}
-                              <div className="flex items-center gap-1">
-                                <Calendar className="w-4 h-4 text-muted-foreground" />
-                                <span className="text-muted-foreground">{donation.location}</span>
-                              </div>
-                            </div>
-                            <Link href={`/recipient/donasi/${donation.id}`}>
-                              <Button size="sm" className="w-full sm:w-auto">
-                                Ajukan Permohonan <ArrowRight className="w-4 h-4 ml-2" />
-                              </Button>
-                            </Link>
-                          </div>
+                          <span className="shrink-0 rounded-full bg-sage-soft px-2.5 py-1 text-xs font-medium text-hijau">
+                            s.d. {donation.expiryDate}
+                          </span>
                         </div>
-                      </CardContent>
-                    </Card>
+                        <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+                          <p className="flex items-center gap-1.5">
+                            <Package className="size-4 shrink-0" />
+                            {donation.quantity}
+                            {donation.distance && <span>· {donation.distance}</span>}
+                          </p>
+                          <p className="flex items-start gap-1.5">
+                            <MapPin className="mt-0.5 size-4 shrink-0" />
+                            <span className="line-clamp-2">{donation.location}</span>
+                          </p>
+                        </div>
+                        <span className="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-semibold text-hijau">
+                          Ajukan permohonan
+                          <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
+                        </span>
+                      </div>
+                    </Link>
                   ))}
                 </div>
               )}
             </TabsContent>
 
-            {/* History */}
             <TabsContent value="history">
               {loadingRequests ? (
                 <div className="flex items-center justify-center py-16">
@@ -172,39 +161,35 @@ export default function RecipientDashboard() {
                 </div>
               ) : requests.length === 0 ? (
                 <Card>
-                  <CardContent className="pt-6">
-                    <div className="text-center py-12">
-                      <Heart className="w-12 h-12 text-muted-foreground/30 mx-auto mb-3" />
-                      <p className="text-muted-foreground">Belum ada riwayat permohonan</p>
-                    </div>
-                  </CardContent>
+                  <EmptyState
+                    icon={ClipboardList}
+                    title="Belum ada permohonan"
+                    description="Ajukan permohonan dari daftar donasi tersedia."
+                  />
                 </Card>
               ) : (
-                <div className="space-y-4">
-                  {requests.map((req) => (
-                    <Card key={req.id} className="hover:shadow-md transition">
-                      <CardContent className="pt-6">
-                        <div className="flex gap-4">
-                          <div className="w-20 h-20 bg-muted rounded-lg flex-shrink-0 overflow-hidden">
-                            <img
-                              src={req.image || "/placeholder.svg"}
-                              alt={req.foodName}
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-                          <div className="flex-1">
-                            <div className="flex items-start justify-between mb-1">
-                              <h4 className="font-semibold text-foreground">{req.foodName}</h4>
-                              <StatusBadge status={req.status} />
-                            </div>
-                            <p className="text-sm text-muted-foreground mb-1">{req.donor}</p>
-                            <p className="text-xs text-muted-foreground">{req.requestDate}</p>
-                          </div>
+                <Card className="gap-0 py-2">
+                  <ul className="divide-y divide-border/80">
+                    {requests.map((req) => (
+                      <li key={req.id} className="flex items-center gap-4 px-5 py-4">
+                        <div className="size-14 shrink-0 overflow-hidden rounded-xl bg-muted">
+                          <img
+                            src={req.image || "/placeholder.svg"}
+                            alt={req.foodName}
+                            className="h-full w-full object-cover"
+                          />
                         </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
+                        <div className="min-w-0 flex-1">
+                          <h4 className="truncate font-semibold text-daun">{req.foodName}</h4>
+                          <p className="truncate text-sm text-muted-foreground">
+                            {req.donor} · {req.requestDate}
+                          </p>
+                        </div>
+                        <StatusBadge status={req.status} />
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
               )}
             </TabsContent>
           </Tabs>
@@ -224,7 +209,7 @@ function StatusBadge({ status }: { status: string }) {
   }
   const s = map[status] ?? { label: status, className: "bg-muted text-muted-foreground" }
   return (
-    <span className={`text-xs px-2 py-1 rounded-full font-medium ${s.className}`}>
+    <span className={`shrink-0 text-xs px-2.5 py-1 rounded-full font-semibold ${s.className}`}>
       {s.label}
     </span>
   )

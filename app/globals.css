@@ -196,3 +196,9 @@
     animation: none;
   }
 }
+
+/* Latar halaman aplikasi (donatur, penerima, admin): hijau sage lembut di atas, memudar ke putih nasi */
+.app-canvas {
+  background-color: var(--nasi);
+  background-image: radial-gradient(120% 420px at 50% -120px, var(--sage-soft) 0%, transparent 70%);
+}

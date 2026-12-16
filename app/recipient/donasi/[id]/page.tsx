@@ -78,7 +78,7 @@ export default function DonationRequestPage() {
     return (
       <>
         <Navbar userRole={userRole} userName={userName} />
-        <div className="min-h-screen bg-secondary flex items-center justify-center">
+        <div className="min-h-screen app-canvas flex items-center justify-center">
           <p className="text-muted-foreground">Memuat...</p>
         </div>
       </>
@@ -89,11 +89,11 @@ export default function DonationRequestPage() {
     return (
       <>
         <Navbar userRole={userRole} userName={userName} />
-        <div className="min-h-screen bg-secondary">
+        <div className="min-h-screen app-canvas">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <Link
               href="/recipient/donasi-tersedia"
-              className="inline-flex items-center gap-2 text-primary hover:underline mb-4"
+              className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3.5 py-1.5 text-sm font-medium text-daun shadow-sm transition hover:border-sage mb-5"
             >
               <ArrowLeft className="w-4 h-4" />
               Kembali
@@ -138,17 +138,17 @@ export default function DonationRequestPage() {
   return (
     <>
       <Navbar userRole={userRole} userName={userName} />
-      <div className="min-h-screen bg-secondary">
+      <div className="min-h-screen app-canvas">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <Link
             href="/recipient/donasi-tersedia"
-            className="inline-flex items-center gap-2 text-primary hover:underline mb-4"
+            className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3.5 py-1.5 text-sm font-medium text-daun shadow-sm transition hover:border-sage mb-5"
           >
             <ArrowLeft className="w-4 h-4" />
             Kembali
           </Link>
 
-          <h1 className="text-3xl font-bold text-foreground mb-2">Ajukan Permohonan Donasi</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-daun mb-2">Ajukan Permohonan Donasi</h1>
           <p className="text-muted-foreground mb-8">Isi form untuk mengajukan permohonan donasi makanan</p>
 
           <div className="grid lg:grid-cols-3 gap-6">

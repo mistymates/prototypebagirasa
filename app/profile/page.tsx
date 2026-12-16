@@ -142,7 +142,7 @@ export default function ProfilePage() {
   return (
     <>
       <Navbar userRole={userRole} />
-      <div className="min-h-screen bg-secondary py-8">
+      <div className="min-h-screen app-canvas py-8">
         <div className="max-w-2xl mx-auto px-4">
           <Link href={dashboardHref} className="inline-flex items-center gap-2 text-primary hover:underline mb-6">
             <ArrowLeft className="w-4 h-4" />
@@ -151,7 +151,7 @@ export default function ProfilePage() {
 
           <div className="space-y-6">
             <div>
-              <h1 className="text-3xl font-bold text-foreground">Profil Saya</h1>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-daun">Profil Saya</h1>
               <p className="text-muted-foreground">Kelola informasi akun dan preferensi Anda</p>
             </div>
 
