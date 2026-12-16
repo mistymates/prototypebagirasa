@@ -219,7 +219,18 @@ export async function finishOAuthSignIn(): Promise<{ profile: UserProfile; needs
   }
 
   saveSession(session.access_token, profile)
-  return { profile, needsProfile: !profile.username }
+  // Akun lama (daftar via email) yang login dengan Google tetap memakai profilnya;
+  // hanya akun yang dibuat lewat Google yang wajib melengkapi profil.
+  const createdWithGoogle = session.user.app_metadata?.provider === "google"
+  return { profile, needsProfile: createdWithGoogle && !profile.username }
+}
+
+/** true jika akun yang sedang login dibuat lewat Google (bukan daftar via email) */
+export async function isGoogleCreatedAccount(): Promise<boolean> {
+  const supabase = getSupabaseClient()
+  if (!supabase) return false
+  const { data } = await supabase.auth.getSession()
+  return data.session?.user.app_metadata?.provider === "google"
 }
 
 function signInDevFallback(email: string) {

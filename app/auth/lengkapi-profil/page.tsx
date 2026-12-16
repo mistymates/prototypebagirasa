@@ -17,6 +17,7 @@ import {
   redirectPathForRole,
   saveSession,
   getStoredToken,
+  isGoogleCreatedAccount,
   takePreferredOAuthRole,
 } from "@/lib/auth/session"
 
@@ -37,20 +38,23 @@ export default function CompleteProfilePage() {
       router.replace("/login")
       return
     }
-    if (profile.username) {
-      router.replace(redirectPathForRole(profile.role))
-      return
-    }
-    const preferred = takePreferredOAuthRole()
-    if (preferred) setRole(preferred)
-    else if (profile.role === "recipient") setRole("recipient")
-    setFormData((prev) => ({
-      ...prev,
-      fullName: profile.full_name || "",
-      phone: profile.phone || "",
-      address: profile.address || "",
-    }))
-    setReady(true)
+    ;(async () => {
+      // Hanya akun baru dari Google yang perlu halaman ini
+      if (profile.username || !(await isGoogleCreatedAccount())) {
+        router.replace(redirectPathForRole(profile.role))
+        return
+      }
+      const preferred = takePreferredOAuthRole()
+      if (preferred) setRole(preferred)
+      else if (profile.role === "recipient") setRole("recipient")
+      setFormData((prev) => ({
+        ...prev,
+        fullName: profile.full_name || "",
+        phone: profile.phone || "",
+        address: profile.address || "",
+      }))
+      setReady(true)
+    })()
   }, [router])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
