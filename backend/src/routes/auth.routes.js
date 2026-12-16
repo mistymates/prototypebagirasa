@@ -21,5 +21,6 @@ router.post("/register", asyncHandler(auth.register))
 router.get("/me", authenticate, asyncHandler(auth.getMe))
 router.post("/sync-profile", authenticate, asyncHandler(auth.syncProfile))
 router.patch("/me", authenticate, asyncHandler(auth.updateMe))
+router.post("/complete-profile", authenticate, asyncHandler(auth.completeProfile))
 
 export default router

@@ -14,6 +14,7 @@ import { AlertCircle, Loader2 } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { signInWithEmail, signOut, redirectPathForRole } from "@/lib/auth/session"
 import { isSupabaseConfigured } from "@/lib/supabase/client"
+import { AuthDivider, GoogleButton } from "@/components/google-button"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -74,6 +75,13 @@ export default function LoginPage() {
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
+              )}
+
+              {isSupabaseConfigured && (
+                <>
+                  <GoogleButton onError={setError} disabled={isLoading} />
+                  <AuthDivider text="atau masuk dengan email/username" />
+                </>
               )}
 
               <div className="space-y-2">

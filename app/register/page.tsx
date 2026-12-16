@@ -15,6 +15,7 @@ import { AlertCircle, Loader2, CheckCircle2 } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { signUpWithEmail, redirectPathForRole, USERNAME_REGEX } from "@/lib/auth/session"
 import { isSupabaseConfigured } from "@/lib/supabase/client"
+import { AuthDivider, GoogleButton } from "@/components/google-button"
 
 type PublicRole = "donor" | "recipient"
 
@@ -145,6 +146,18 @@ export default function RegisterPage() {
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
+              )}
+
+              {isSupabaseConfigured && (
+                <>
+                  <GoogleButton
+                    label="Daftar dengan Google"
+                    preferredRole={role}
+                    onError={setError}
+                    disabled={isLoading}
+                  />
+                  <AuthDivider text="atau daftar dengan email" />
+                </>
               )}
 
               {/* Role Selection */}

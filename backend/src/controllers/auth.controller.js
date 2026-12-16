@@ -130,6 +130,58 @@ export async function syncProfile(req, res) {
   res.json({ success: true, data })
 }
 
+/**
+ * Melengkapi profil setelah login Google pertama kali (username, peran, kontak).
+ * Hanya bisa dipakai sekali: setelah username terisi, profil dianggap lengkap.
+ * Peran hanya boleh dipilih oleh akun Google; akun lain tetap dengan perannya.
+ */
+export async function completeProfile(req, res) {
+  const profile = req.user.profile
+  if (!profile) throw new ApiError(404, "Profil tidak ditemukan")
+  if (profile.username) throw new ApiError(409, "Profil sudah lengkap")
+  if (profile.role === "admin") throw new ApiError(403, "Akun admin tidak dapat dilengkapi dari sini")
+
+  const { role, fullName, phone, address } = req.body
+  if (!fullName?.trim() || !phone?.trim() || !address?.trim()) {
+    throw new ApiError(400, "Nama, nomor telepon, dan alamat wajib diisi")
+  }
+
+  const username = assertValidUsername(req.body.username)
+  if (await profileService.isUsernameTaken(username, req.user.id)) {
+    throw new ApiError(409, "Username sudah dipakai")
+  }
+
+  let nextRole = profile.role
+  if (req.user.provider === "google") {
+    if (!["donor", "recipient"].includes(role)) {
+      throw new ApiError(400, "Pilih peran: donatur atau penerima")
+    }
+    nextRole = role
+  }
+
+  const { data, error } = await getSupabase()
+    .from("profiles")
+    .update({
+      role: nextRole,
+      username,
+      full_name: fullName.trim(),
+      phone: phone.trim(),
+      address: address.trim(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", req.user.id)
+    .is("username", null)
+    .select("*")
+    .maybeSingle()
+
+  if (error) {
+    if (error.code === "23505") throw new ApiError(409, "Username sudah dipakai")
+    throw new ApiError(500, error.message)
+  }
+  if (!data) throw new ApiError(409, "Profil sudah lengkap")
+  res.json({ success: true, data })
+}
+
 export async function updateMe(req, res) {
   const supabase = getSupabase()
   const { fullName, phone, address, city, province, username } = req.body

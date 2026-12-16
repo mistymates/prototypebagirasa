@@ -149,6 +149,79 @@ export async function signUpWithEmail(payload: {
   return signInWithEmail(payload.email, payload.password)
 }
 
+const OAUTH_ROLE_KEY = "bagirasa_oauth_role"
+
+/**
+ * Arahkan ke halaman login Google. Setelah berhasil, Google mengembalikan
+ * pengguna ke /auth/callback. Peran pilihan dari halaman daftar disimpan
+ * sementara agar bisa langsung terpilih di halaman lengkapi profil.
+ */
+export async function signInWithGoogle(preferredRole?: UserRole) {
+  const supabase = getSupabaseClient()
+  if (!supabase) throw new Error("Login Google membutuhkan Supabase yang sudah dikonfigurasi")
+
+  // Cek dulu apakah provider Google aktif; kalau tidak, Supabase hanya
+  // menampilkan halaman JSON error setelah redirect.
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "" },
+    })
+    const settings = await res.json()
+    if (settings?.external?.google === false) {
+      throw new Error("Login Google belum diaktifkan. Hubungi admin BagiRasa.")
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith("Login Google")) throw err
+    throw new Error(NETWORK_ERROR)
+  }
+
+  if (preferredRole === "donor" || preferredRole === "recipient") {
+    sessionStorage.setItem(OAUTH_ROLE_KEY, preferredRole)
+  }
+
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${window.location.origin}/auth/callback`,
+      queryParams: { prompt: "select_account" },
+    },
+  })
+  if (error) throw new Error(error.message)
+}
+
+export function takePreferredOAuthRole(): "donor" | "recipient" | null {
+  if (typeof window === "undefined") return null
+  const role = sessionStorage.getItem(OAUTH_ROLE_KEY)
+  sessionStorage.removeItem(OAUTH_ROLE_KEY)
+  return role === "donor" || role === "recipient" ? role : null
+}
+
+/**
+ * Dipanggil di /auth/callback. Supabase membaca token dari URL secara otomatis;
+ * di sini sesi dan profil disimpan seperti login biasa.
+ * needsProfile = true untuk akun yang belum punya username (login Google pertama).
+ */
+export async function finishOAuthSignIn(): Promise<{ profile: UserProfile; needsProfile: boolean }> {
+  const supabase = getSupabaseClient()
+  if (!supabase) throw new Error("Supabase belum dikonfigurasi")
+
+  const { data, error } = await supabase.auth.getSession()
+  if (error || !data.session) throw new Error("Login Google gagal atau dibatalkan. Silakan coba lagi.")
+  const { session } = data
+
+  const profile = await fetchProfile(session.user.id)
+  if (!profile) throw new Error("Profil akun tidak ditemukan. Silakan coba lagi.")
+  if (!profile.full_name) {
+    profile.full_name =
+      (session.user.user_metadata?.full_name as string | undefined) ||
+      session.user.email?.split("@")[0] ||
+      "Pengguna"
+  }
+
+  saveSession(session.access_token, profile)
+  return { profile, needsProfile: !profile.username }
+}
+
 function signInDevFallback(email: string) {
   let role: UserRole = "donor"
   let userId = DEV_USER_IDS.donor

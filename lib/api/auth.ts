@@ -25,6 +25,13 @@ export const authApi = {
     address?: string
     email?: string
   }) => apiClient.post<ApiResponse<UserProfile>>("/auth/sync-profile", body),
+  completeProfile: (body: {
+    role: string
+    username: string
+    fullName: string
+    phone: string
+    address: string
+  }) => apiClient.post<ApiResponse<UserProfile>>("/auth/complete-profile", body),
   updateMe: (body: Partial<{ fullName: string; username: string; phone: string; address: string; city: string; province: string }>) =>
     apiClient.patch<ApiResponse<UserProfile>>("/auth/me", body),
 }

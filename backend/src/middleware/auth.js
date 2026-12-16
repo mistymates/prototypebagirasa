@@ -40,6 +40,8 @@ export async function authenticate(req, _res, next) {
         // Role hanya dari tabel profiles — user_metadata bisa diisi sendiri oleh user
         role: profile?.role || "donor",
         profile,
+        // "google" untuk akun yang dibuat lewat login Google, "email" untuk akun biasa
+        provider: data.user.app_metadata?.provider || "email",
         // Token sudah divalidasi getUser() di atas, jadi klaim aal aman dibaca
         aal: readJwtClaim(token, "aal") || "aal1",
       }
