@@ -6,13 +6,28 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { CheckCircle2, X, Search, Store, Truck, Phone, Users, Loader2, RefreshCw, Radio } from "lucide-react"
+import {
+  CheckCircle2,
+  X,
+  Search,
+  Store,
+  Truck,
+  Phone,
+  Users,
+  Loader2,
+  RefreshCw,
+  Radio,
+  Camera,
+  ShieldAlert,
+  ShieldCheck,
+  History,
+} from "lucide-react"
 import { adminApi } from "@/lib/api/admin"
 import type { DonationRequest } from "@/lib/api/recipient"
 import { getSupabaseClient } from "@/lib/supabase/client"
 import { DeliveryMethodBadge, DeliveryStatusBadge, DeliveryStepper } from "@/components/delivery-badges"
 
-type TabKey = "pending" | "in_progress" | "completed" | "rejected" | "all"
+type TabKey = "pending" | "in_progress" | "proof" | "completed" | "rejected" | "all"
 
 function matchesTab(r: DonationRequest, tab: TabKey) {
   switch (tab) {
@@ -20,6 +35,8 @@ function matchesTab(r: DonationRequest, tab: TabKey) {
       return r.status === "pending"
     case "in_progress":
       return r.status === "accepted" && r.deliveryStatus !== "completed"
+    case "proof":
+      return r.deliveryStatus === "completed" && r.proofStatus === "pending"
     case "completed":
       return r.deliveryStatus === "completed"
     case "rejected":
@@ -83,6 +100,23 @@ export default function AdminRequestsPage() {
     }
   }
 
+  const handleProof = async (id: string, valid: boolean) => {
+    let note: string | undefined
+    if (!valid) {
+      note = window.prompt("Mengapa bukti tidak sesuai? (dikirim ke penerima)")?.trim()
+      if (!note) return
+    }
+    setBusyId(id)
+    try {
+      await adminApi.reviewProof(id, { valid, note })
+      await load()
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menilai bukti")
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const q = searchQuery.toLowerCase()
   const filtered = requests.filter(
     (r) =>
@@ -141,12 +175,13 @@ export default function AdminRequestsPage() {
           </Card>
 
           <Tabs value={selectedTab} onValueChange={(v) => setSelectedTab(v as TabKey)}>
-            <TabsList className="grid w-full grid-cols-5">
-              <TabsTrigger value="pending">Menunggu ({count("pending")})</TabsTrigger>
-              <TabsTrigger value="in_progress">Diproses ({count("in_progress")})</TabsTrigger>
-              <TabsTrigger value="completed">Selesai ({count("completed")})</TabsTrigger>
-              <TabsTrigger value="rejected">Ditolak</TabsTrigger>
-              <TabsTrigger value="all">Semua</TabsTrigger>
+            <TabsList className="grid h-auto w-full grid-cols-3 sm:grid-cols-6">
+              <TabsTrigger value="pending" className="py-2">Menunggu ({count("pending")})</TabsTrigger>
+              <TabsTrigger value="in_progress" className="py-2">Diproses ({count("in_progress")})</TabsTrigger>
+              <TabsTrigger value="proof" className="py-2">Cek bukti ({count("proof")})</TabsTrigger>
+              <TabsTrigger value="completed" className="py-2">Selesai ({count("completed")})</TabsTrigger>
+              <TabsTrigger value="rejected" className="py-2">Ditolak</TabsTrigger>
+              <TabsTrigger value="all" className="py-2">Semua</TabsTrigger>
             </TabsList>
 
             <TabsContent value={selectedTab} className="space-y-4">
@@ -165,6 +200,8 @@ export default function AdminRequestsPage() {
               ) : (
                 filtered.map((r) => {
                   const isPickup = r.deliveryMethod !== "delivery"
+                  const unit = r.quantityUnit || "porsi"
+                  const notEnough = r.status === "pending" && r.portionsRemaining != null && r.portionsRequested > r.portionsRemaining
                   return (
                     <Card key={r.id} className="hover:shadow-md transition">
                       <CardContent className="pt-6">
@@ -178,7 +215,13 @@ export default function AdminRequestsPage() {
                               <div>
                                 <h3 className="text-lg font-semibold text-foreground">{r.foodName}</h3>
                                 <p className="text-sm text-muted-foreground">
-                                  {r.quantity} • Diajukan {r.requestDate}
+                                  <span className="font-semibold text-daun">
+                                    Minta {r.portionsRequested} {unit}
+                                  </span>
+                                  {r.portionsRemaining != null && (
+                                    <> · sisa {r.portionsRemaining} dari {r.portionsTotal ?? r.quantity}</>
+                                  )}{" "}
+                                  · Diajukan {r.requestDate}
                                 </p>
                               </div>
                               <div className="flex flex-wrap justify-end gap-2">
@@ -200,6 +243,7 @@ export default function AdminRequestsPage() {
                                   <Users className="w-4 h-4" /> {r.numberOfPeople ?? 1} orang
                                 </p>
                                 {r.reason && <p className="text-muted-foreground italic">“{r.reason}”</p>}
+                                {r.recipientHistory && <RecipientHistory history={r.recipientHistory} />}
                               </div>
                               <div className="space-y-1">
                                 <p className="text-muted-foreground font-medium">Donatur</p>
@@ -223,16 +267,24 @@ export default function AdminRequestsPage() {
                               </div>
                             </div>
 
+                            {r.proofPhotoUrl && (
+                              <ProofPanel
+                                request={r}
+                                busy={busyId === r.id}
+                                onReview={(valid) => handleProof(r.id, valid)}
+                              />
+                            )}
+
                             {r.rejectionReason && r.status === "rejected" && (
                               <p className="text-sm text-red-600 mt-3">Alasan: {r.rejectionReason}</p>
                             )}
 
                             {r.status === "pending" && (
-                              <div className="flex gap-2 mt-4">
+                              <div className="flex flex-wrap items-center gap-2 mt-4">
                                 <Button
                                   size="sm"
                                   className="gap-2"
-                                  disabled={busyId === r.id}
+                                  disabled={busyId === r.id || notEnough}
                                   onClick={() => handleReview(r.id, true)}
                                 >
                                   {busyId === r.id ? (
@@ -252,6 +304,11 @@ export default function AdminRequestsPage() {
                                   <X className="w-4 h-4" />
                                   Tolak
                                 </Button>
+                                {notEnough && (
+                                  <p className="text-sm text-orange-700">
+                                    Sisa porsi tidak cukup untuk permohonan ini.
+                                  </p>
+                                )}
                               </div>
                             )}
                           </div>
@@ -266,5 +323,95 @@ export default function AdminRequestsPage() {
         </div>
       </div>
     </>
+  )
+}
+
+/** Ringkasan riwayat penerima, membantu admin menilai permohonan baru */
+function RecipientHistory({ history }: { history: NonNullable<DonationRequest["recipientHistory"]> }) {
+  const flagged = history.proofInvalid > 0
+  return (
+    <p
+      className={`mt-2 flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-xs ${
+        flagged ? "bg-orange-50 text-orange-800" : "bg-sage-soft text-hijau"
+      }`}
+    >
+      {flagged ? <ShieldAlert className="mt-0.5 size-3.5 shrink-0" /> : <History className="mt-0.5 size-3.5 shrink-0" />}
+      <span>
+        Rekam jejak: {history.total} permohonan · {history.completed} selesai · {history.proofValid} bukti sesuai
+        {flagged && <strong> · {history.proofInvalid} bukti tidak sesuai</strong>}
+      </span>
+    </p>
+  )
+}
+
+const PROOF_LABEL = {
+  pending: { text: "Menunggu dicek", className: "bg-amber-100 text-amber-800" },
+  valid: { text: "Bukti sesuai", className: "bg-green-100 text-green-800" },
+  invalid: { text: "Bukti tidak sesuai", className: "bg-orange-100 text-orange-800" },
+} as const
+
+/** Foto bukti penyaluran + penilaian admin */
+function ProofPanel({
+  request: r,
+  busy,
+  onReview,
+}: {
+  request: DonationRequest
+  busy: boolean
+  onReview: (valid: boolean) => void
+}) {
+  const status = PROOF_LABEL[r.proofStatus ?? "pending"]
+  const claimed = r.numberOfPeople ?? 1
+  const served = r.peopleServed
+  const fewer = served != null && served < claimed
+
+  return (
+    <div className="mt-4 flex flex-col gap-4 rounded-2xl border border-border/80 bg-secondary/60 p-4 sm:flex-row">
+      <a
+        href={r.proofPhotoUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="block h-36 w-full shrink-0 overflow-hidden rounded-xl bg-muted sm:w-48"
+        aria-label="Buka foto bukti ukuran penuh"
+      >
+        <img src={r.proofPhotoUrl} alt={`Bukti penyaluran ${r.foodName}`} className="h-full w-full object-cover" />
+      </a>
+      <div className="flex-1 space-y-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-1.5 font-semibold text-daun">
+            <Camera className="size-4" /> Bukti penyaluran
+          </span>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.className}`}>{status.text}</span>
+        </div>
+        <p>
+          Melayani <strong>{served ?? "—"} orang</strong>{" "}
+          <span className="text-muted-foreground">(saat mengajukan: {claimed} orang)</span>
+        </p>
+        {fewer && (
+          <p className="text-orange-700">Jumlah orang yang dilayani lebih sedikit dari yang diajukan.</p>
+        )}
+        {r.proofStatus === "invalid" && r.proofNote && (
+          <p className="text-orange-700">Catatan admin: {r.proofNote}</p>
+        )}
+        {r.proofStatus === "pending" && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button size="sm" className="gap-2" disabled={busy} onClick={() => onReview(true)}>
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
+              Bukti sesuai
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-2 bg-transparent text-orange-700"
+              disabled={busy}
+              onClick={() => onReview(false)}
+            >
+              <ShieldAlert className="size-4" />
+              Bukti tidak sesuai
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
   )
 }

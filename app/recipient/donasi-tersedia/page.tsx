@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Heart, MapPin, Clock, ArrowRight, Map, MapPinOff, Locate } from "lucide-react"
+import { portionLabel } from "@/lib/donations/types"
 import Link from "next/link"
 import { useDonations } from "@/lib/hooks/use-donations"
 import { useAuth } from "@/lib/hooks/use-auth"
@@ -76,7 +77,7 @@ export default function DonationAvailablePage() {
     return {
       id: d.id,
       foodName: d.foodName,
-      quantity: d.quantity,
+      quantity: portionLabel(d),
       category: d.category,
       location: d.location,
       expiryTime: d.expiryTime || "—",
@@ -120,7 +121,7 @@ export default function DonationAvailablePage() {
       id: d.id,
       foodName: d.foodName,
       donor: d.donor,
-      quantity: d.quantity,
+      quantity: portionLabel(d),
       latitude: d.latitude,
       longitude: d.longitude,
       distanceKm: d.distanceKm,

@@ -9,7 +9,7 @@ import { Plus, Package, PackageCheck, ShieldCheck, Clock, ArrowRight } from "luc
 import { DashboardHero, EmptyState, StatCard } from "@/components/app-ui"
 import { useDonations } from "@/lib/hooks/use-donations"
 import { useAuth } from "@/lib/hooks/use-auth"
-import type { Donation } from "@/lib/donations/types"
+import { portionLabel, type Donation } from "@/lib/donations/types"
 
 export default function DonorDashboard() {
   const { userName } = useAuth()
@@ -179,7 +179,7 @@ function DonationList({
                     </span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    {donation.quantity} · {donation.recipient ?? "Belum ada penerima"}
+                    {portionLabel(donation)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">{donation.submittedDate}</p>
                 </div>

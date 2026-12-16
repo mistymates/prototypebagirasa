@@ -135,7 +135,10 @@ export default function DonorIncomingRequestsPage() {
                               <div>
                                 <h3 className="font-semibold text-lg">{r.foodName}</h3>
                                 <p className="text-sm text-muted-foreground">
-                                  {r.quantity} • Disetujui {r.reviewedDate ?? "—"}
+                                  <span className="font-semibold text-daun">
+                                    Siapkan {r.portionsRequested} {r.quantityUnit || "porsi"}
+                                  </span>{" "}
+                                  dari {r.quantity} · Disetujui {r.reviewedDate ?? "—"}
                                 </p>
                               </div>
                               <div className="flex flex-wrap justify-end gap-2">
@@ -186,6 +189,26 @@ export default function DonorIncomingRequestsPage() {
                               </p>
                               {r.deliveryNotes && <p className="text-muted-foreground">Catatan: {r.deliveryNotes}</p>}
                             </div>
+
+                            {r.proofPhotoUrl && (
+                              <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-border/80 bg-sage-soft/50 p-3 sm:flex-row sm:items-center">
+                                <a
+                                  href={r.proofPhotoUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="block h-28 w-full shrink-0 overflow-hidden rounded-xl bg-muted sm:w-40"
+                                  aria-label="Buka foto bukti ukuran penuh"
+                                >
+                                  <img src={r.proofPhotoUrl} alt={`Bukti penyaluran ${r.foodName}`} className="h-full w-full object-cover" />
+                                </a>
+                                <div className="text-sm">
+                                  <p className="font-semibold text-daun">Donasi Anda sudah tersalurkan</p>
+                                  <p className="text-muted-foreground">
+                                    {r.recipientName ?? "Penerima"} melayani {r.peopleServed ?? "—"} orang dengan donasi ini.
+                                  </p>
+                                </div>
+                              </div>
+                            )}
 
                             {actions.length > 0 ? (
                               <div className="flex flex-wrap gap-2 mt-4">

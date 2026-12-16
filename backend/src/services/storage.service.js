@@ -3,7 +3,8 @@ import { ApiError } from "../middleware/errorHandler.js"
 
 const BUCKET = "donation-images"
 
-export async function uploadDonationImage(imageInput, donorId) {
+/** @param folder sub-folder di bucket, mis. id donatur atau "proofs/<id penerima>" */
+export async function uploadDonationImage(imageInput, folder) {
   if (!imageInput) return null
 
   if (imageInput.startsWith("http://") || imageInput.startsWith("https://")) {
@@ -21,7 +22,7 @@ export async function uploadDonationImage(imageInput, donorId) {
   const contentType = match[1]
   const ext = contentType.split("/")[1] || "jpg"
   const buffer = Buffer.from(match[2], "base64")
-  const path = `${donorId}/${Date.now()}.${ext}`
+  const path = `${folder}/${Date.now()}.${ext}`
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, buffer, {
     contentType,

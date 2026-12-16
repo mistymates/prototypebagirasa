@@ -18,8 +18,8 @@ export async function listDonations({ status, search, donorId, verifiedOnly }) {
 
   if (donorId) query = query.eq("donor_id", donorId)
   if (status) query = query.eq("status", status)
-  // Donasi yang sudah dialokasikan ke penerima tidak lagi ditawarkan
-  if (verifiedOnly) query = query.eq("status", "verified").is("recipient_id", null)
+  // Hanya donasi terverifikasi yang masih punya sisa porsi yang ditawarkan
+  if (verifiedOnly) query = query.eq("status", "verified").gt("portions_remaining", 0)
   if (search) {
     query = query.or(`food_name.ilike.%${search}%,location.ilike.%${search}%`)
   }
@@ -84,8 +84,16 @@ export async function createDonation(donorId, body) {
   const locationText = [body.location, body.city].filter(Boolean).join(", ")
   const coords = await geocodeLocation(locationText)
 
+  // Jumlah porsi harus berupa bilangan bulat agar bisa dibagi ke beberapa penerima
+  const portions = Number.parseInt(body.portions ?? body.quantity, 10)
+  if (!Number.isInteger(portions) || portions < 1) {
+    throw new ApiError(400, "Jumlah harus berupa angka minimal 1")
+  }
+
   const payload = {
     donor_id: donorId,
+    portions_total: portions,
+    portions_remaining: portions,
     food_name: body.foodName,
     category: body.category,
     description: body.description || null,
@@ -109,6 +117,37 @@ export async function createDonation(donorId, body) {
 
   const profiles = await loadProfiles(supabase, [donorId], [])
   return mapDonation(data, profiles.get(donorId), null)
+}
+
+/**
+ * Selaraskan status donasi dengan permohonan-permohonannya:
+ * - masih ada sisa porsi                     → verified (tetap ditawarkan)
+ * - porsi habis, ada penerima belum selesai  → dikirim
+ * - porsi habis, semua penerima sudah konfirmasi → diterima
+ */
+export async function refreshDonationStatus(donationId) {
+  const supabase = getSupabase()
+  const { data: donation } = await supabase
+    .from("donations")
+    .select("id, status, portions_remaining")
+    .eq("id", donationId)
+    .maybeSingle()
+  if (!donation || !["verified", "dikirim", "diterima"].includes(donation.status)) return
+
+  const { data: accepted } = await supabase
+    .from("donation_requests")
+    .select("delivery_status")
+    .eq("donation_id", donationId)
+    .eq("status", "accepted")
+
+  let next = "verified"
+  if (donation.portions_remaining <= 0) {
+    const all = accepted || []
+    next = all.length > 0 && all.every((r) => r.delivery_status === "completed") ? "diterima" : "dikirim"
+  }
+  if (next !== donation.status) {
+    await supabase.from("donations").update({ status: next }).eq("id", donationId)
+  }
 }
 
 export async function verifyDonation(id, { approved, rejectionReason }) {

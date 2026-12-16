@@ -17,7 +17,8 @@ export async function getDonation(req, res) {
 }
 
 export async function createRequest(req, res) {
-  const { donationId, numberOfPeople, reason, deliveryMethod, deliveryAddress, deliveryNotes } = req.body
+  const { donationId, numberOfPeople, portionsRequested, reason, deliveryMethod, deliveryAddress, deliveryNotes } =
+    req.body
   if (!donationId || !reason) {
     return res.status(400).json({ success: false, message: "donationId dan reason wajib" })
   }
@@ -36,6 +37,7 @@ export async function createRequest(req, res) {
   const data = await requestService.createRequest(req.user.id, {
     donationId,
     numberOfPeople,
+    portionsRequested,
     reason,
     deliveryMethod,
     deliveryAddress,
@@ -61,21 +63,23 @@ export async function getDistribution(req, res) {
 }
 
 export async function confirmDistribution(req, res) {
-  const { rating, review, photoUrl } = req.body
+  const { rating, review, photoUrl, peopleServed } = req.body
   const result = await distributionService.confirmReceipt(req.params.id, req.user.id, {
     rating,
     review,
     photoUrl,
+    peopleServed,
   })
   res.json({ success: true, data: result })
 }
 
 export async function confirmByRequest(req, res) {
-  const { rating, review, photoUrl } = req.body
+  const { rating, review, photoUrl, peopleServed } = req.body
   const result = await distributionService.confirmReceiptByRequest(req.params.id, req.user.id, {
     rating,
     review,
     photoUrl,
+    peopleServed,
   })
   res.json({ success: true, data: result })
 }

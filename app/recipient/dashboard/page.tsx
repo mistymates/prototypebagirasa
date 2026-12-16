@@ -22,7 +22,7 @@ import {
 import { DashboardHero, EmptyState, StatCard } from "@/components/app-ui"
 import { recipientApi, type DonationRequest } from "@/lib/api/recipient"
 import { useAuth } from "@/lib/hooks/use-auth"
-import type { Donation } from "@/lib/donations/types"
+import { portionLabel, type Donation } from "@/lib/donations/types"
 
 export default function RecipientDashboard() {
   const { userRole, userName } = useAuth()
@@ -135,7 +135,7 @@ export default function RecipientDashboard() {
                         <div className="mt-2 space-y-1 text-sm text-muted-foreground">
                           <p className="flex items-center gap-1.5">
                             <Package className="size-4 shrink-0" />
-                            {donation.quantity}
+                            {portionLabel(donation)}
                             {donation.distance && <span>· {donation.distance}</span>}
                           </p>
                           <p className="flex items-start gap-1.5">

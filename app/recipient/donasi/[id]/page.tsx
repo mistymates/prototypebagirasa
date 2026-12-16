@@ -30,6 +30,7 @@ export default function DonationRequestPage() {
   const [formData, setFormData] = useState({
     reason: "",
     numberOfPeople: "1",
+    portionsRequested: "1",
     deliveryAddress: "",
     deliveryNotes: "",
   })
@@ -51,6 +52,13 @@ export default function DonationRequestPage() {
     e.preventDefault()
     setError("")
 
+    const remaining = stored?.portionsRemaining ?? 1
+    const portions = Number(formData.portionsRequested)
+    if (!Number.isInteger(portions) || portions < 1 || portions > remaining) {
+      setError(`Jumlah yang diminta harus antara 1 dan ${remaining}.`)
+      return
+    }
+
     if (deliveryMethod === "delivery" && !formData.deliveryAddress.trim()) {
       setError("Alamat Penerima wajib diisi jika memilih metode Dikirim oleh Donatur.")
       return
@@ -61,6 +69,7 @@ export default function DonationRequestPage() {
       await recipientApi.createRequest({
         donationId: donationId!,
         numberOfPeople: Number.parseInt(formData.numberOfPeople, 10) || 1,
+        portionsRequested: portions,
         reason: formData.reason,
         deliveryMethod,
         deliveryAddress: formData.deliveryAddress.trim() || undefined,
@@ -85,7 +94,7 @@ export default function DonationRequestPage() {
     )
   }
 
-  if (!stored || stored.status !== "verified") {
+  if (!stored || stored.status !== "verified" || (stored.portionsRemaining ?? 1) <= 0) {
     return (
       <>
         <Navbar userRole={userRole} userName={userName} />
@@ -114,6 +123,9 @@ export default function DonationRequestPage() {
     id: stored.id,
     foodName: stored.foodName,
     quantity: stored.quantity,
+    unit: stored.quantityUnit || "porsi",
+    remaining: stored.portionsRemaining ?? 1,
+    total: stored.portionsTotal ?? stored.portionsRemaining ?? 1,
     donor: stored.donor,
     distance: stored.distance ?? stored.location,
     expiry: stored.expiryTime || stored.expiryDate,
@@ -175,7 +187,12 @@ export default function DonationRequestPage() {
                   <div className="space-y-2 text-sm">
                     <div className="flex items-center gap-2">
                       <Heart className="w-4 h-4 text-muted-foreground" />
-                      <span>{donation.quantity}</span>
+                      <span>
+                        <span className="font-semibold text-daun">
+                          Sisa {donation.remaining} {donation.unit}
+                        </span>{" "}
+                        dari {donation.total}
+                      </span>
                     </div>
                     <div className="flex items-center gap-2">
                       <MapPin className="w-4 h-4 text-muted-foreground" />
@@ -347,17 +364,42 @@ export default function DonationRequestPage() {
                     <div className="space-y-4 border-t pt-6">
                       <h3 className="font-semibold">Detail Permohonan</h3>
 
-                      <div className="space-y-2">
-                        <Label htmlFor="numberOfPeople">Jumlah Orang yang Akan Dilayani *</Label>
-                        <Input
-                          id="numberOfPeople"
-                          name="numberOfPeople"
-                          type="number"
-                          min="1"
-                          value={formData.numberOfPeople}
-                          onChange={handleInputChange}
-                          required
-                        />
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label htmlFor="portionsRequested">Jumlah yang Diminta ({donation.unit}) *</Label>
+                          <Input
+                            id="portionsRequested"
+                            name="portionsRequested"
+                            type="number"
+                            inputMode="numeric"
+                            min="1"
+                            max={donation.remaining}
+                            step="1"
+                            value={formData.portionsRequested}
+                            onChange={handleInputChange}
+                            required
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Maksimal {donation.remaining} {donation.unit}. Minta secukupnya agar penerima lain juga
+                            kebagian.
+                          </p>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="numberOfPeople">Jumlah Orang yang Akan Dilayani *</Label>
+                          <Input
+                            id="numberOfPeople"
+                            name="numberOfPeople"
+                            type="number"
+                            inputMode="numeric"
+                            min="1"
+                            value={formData.numberOfPeople}
+                            onChange={handleInputChange}
+                            required
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Setelah diterima, Anda wajib mengunggah foto bukti penyaluran.
+                          </p>
+                        </div>
                       </div>
 
                       <div className="space-y-2">

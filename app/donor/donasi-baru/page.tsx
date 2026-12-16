@@ -42,7 +42,8 @@ export default function DonasiBaruPage() {
   })
 
   const categories = ["cooked", "raw", "packaged", "frozen"]
-  const units = ["porsi", "kg", "gram", "liter", "dus", "kantong"]
+  // Satuan yang bisa dihitung utuh, karena donasi dibagi per satuan ke beberapa penerima
+  const units = ["porsi", "bungkus", "kotak", "dus", "kantong", "kg", "liter"]
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
@@ -85,8 +86,9 @@ export default function DonasiBaruPage() {
       setError("Nama makanan harus diisi")
       return false
     }
-    if (!formData.quantity || Number.parseFloat(formData.quantity) <= 0) {
-      setError("Jumlah makanan harus lebih dari 0")
+    const qty = Number(formData.quantity)
+    if (!formData.quantity || !Number.isInteger(qty) || qty < 1) {
+      setError("Jumlah makanan harus berupa angka bulat minimal 1")
       return false
     }
     if (!formData.expiryDate) {
@@ -118,6 +120,7 @@ export default function DonasiBaruPage() {
         foodName: formData.foodName.trim(),
         quantity: `${formData.quantity} ${formData.quantityUnit}`,
         quantityUnit: formData.quantityUnit,
+        portions: Number(formData.quantity),
         category: CATEGORY_LABELS[formData.category] ?? formData.category,
         description: formData.description,
         expiryDate: formData.expiryDate,
@@ -220,14 +223,16 @@ export default function DonasiBaruPage() {
                         id="quantity"
                         name="quantity"
                         type="number"
-                        min="0.1"
-                        step="0.1"
+                        min="1"
+                        step="1"
+                        inputMode="numeric"
                         placeholder="cth: 20"
                         value={formData.quantity}
                         onChange={handleInputChange}
                         disabled={isLoading}
                         required
                       />
+                      <p className="text-xs text-muted-foreground">Bisa dibagi ke beberapa penerima.</p>
                     </div>
 
                     <div className="space-y-2">

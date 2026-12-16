@@ -98,36 +98,11 @@ export default function AdminDashboard() {
                     Verifikasi donasi
                   </Link>
                 </Button>
-                <Button
-                  variant="outline"
-                  className="border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white"
-                  disabled={geocoding}
-                  onClick={async () => {
-                    setGeocoding(true)
-                    setGeocodeResult(null)
-                    try {
-                      const res = await adminApi.geocodeDonations()
-                      const { geocoded, total } = res.data.data
-                      setGeocodeResult(`Berhasil: ${geocoded} dari ${total} donasi diperbarui koordinatnya`)
-                    } catch {
-                      setGeocodeResult("Gagal melakukan geocoding")
-                    } finally {
-                      setGeocoding(false)
-                    }
-                  }}
-                >
-                  {geocoding ? (
-                    <><Loader2 className="w-4 h-4 animate-spin" />Memproses...</>
-                  ) : (
-                    <><MapPin className="w-4 h-4" />Sinkronisasi koordinat peta</>
-                  )}
-                </Button>
               </>
             }
           >
-            {(geocodeResult || lastUpdated || error) && (
+            {(lastUpdated || error) && (
               <div className="mt-4 space-y-1 text-sm">
-                {geocodeResult && <p className="text-white/80">{geocodeResult}</p>}
                 {lastUpdated && (
                   <p className="text-white/60">Diperbarui {lastUpdated.toLocaleTimeString("id-ID")}</p>
                 )}
@@ -245,6 +220,39 @@ export default function AdminDashboard() {
                     <ArrowRight className="size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-hijau" />
                   </Link>
                 ))}
+
+                <div className="mt-4 border-t border-border/80 pt-4">
+                  <p className="text-xs text-muted-foreground">
+                    Koordinat donasi baru terisi otomatis. Gunakan ini hanya jika ada donasi yang tidak muncul di peta.
+                  </p>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-2 -ml-2 text-hijau"
+                    disabled={geocoding}
+                    onClick={async () => {
+                      setGeocoding(true)
+                      setGeocodeResult(null)
+                      try {
+                        const res = await adminApi.geocodeDonations()
+                        const { geocoded, total } = res.data.data
+                        setGeocodeResult(
+                          total === 0
+                            ? "Semua donasi sudah punya koordinat."
+                            : `${geocoded} dari ${total} donasi berhasil diberi koordinat.`,
+                        )
+                      } catch {
+                        setGeocodeResult("Gagal mencari koordinat. Coba lagi nanti.")
+                      } finally {
+                        setGeocoding(false)
+                      }
+                    }}
+                  >
+                    {geocoding ? <Loader2 className="w-4 h-4 animate-spin" /> : <MapPin className="w-4 h-4" />}
+                    {geocoding ? "Mencari koordinat..." : "Lengkapi koordinat peta"}
+                  </Button>
+                  {geocodeResult && <p className="mt-1 text-xs text-muted-foreground">{geocodeResult}</p>}
+                </div>
               </CardContent>
             </Card>
           </div>

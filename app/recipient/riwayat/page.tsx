@@ -88,7 +88,7 @@ export default function RecipientHistoryPage() {
                           <div>
                             <h3 className="font-semibold text-lg">{item.foodName}</h3>
                             <p className="text-sm text-muted-foreground">
-                              {item.donor} • {item.quantity}
+                              {item.donor} • {item.portionsRequested} {item.quantityUnit || "porsi"}
                             </p>
                           </div>
                           <div className="flex flex-wrap justify-end gap-2">
@@ -96,6 +96,23 @@ export default function RecipientHistoryPage() {
                             <DeliveryStatusBadge status={item.deliveryStatus} />
                           </div>
                         </div>
+                        {item.proofStatus && (
+                          <p
+                            className={`mb-2 rounded-lg px-2.5 py-1.5 text-sm ${
+                              item.proofStatus === "invalid"
+                                ? "bg-orange-50 text-orange-800"
+                                : item.proofStatus === "valid"
+                                  ? "bg-sage-soft text-hijau"
+                                  : "bg-amber-50 text-amber-800"
+                            }`}
+                          >
+                            {item.proofStatus === "invalid"
+                              ? `Bukti penyaluran dinilai tidak sesuai${item.proofNote ? `: ${item.proofNote}` : ""}`
+                              : item.proofStatus === "valid"
+                                ? `Bukti penyaluran diterima admin · melayani ${item.peopleServed ?? "—"} orang`
+                                : "Bukti penyaluran sedang dicek admin"}
+                          </p>
+                        )}
                         <div className="text-sm text-muted-foreground space-y-1">
                           <p>Diajukan: {item.requestDate}</p>
                           {item.completedDate && <p>Diterima: {item.completedDate}</p>}

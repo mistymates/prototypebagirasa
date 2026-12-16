@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { ArrowLeft, Search, Trash2, Edit2, Eye, AlertCircle } from "lucide-react"
+import { portionLabel } from "@/lib/donations/types"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Link from "next/link"
 import { useDonations } from "@/lib/hooks/use-donations"
@@ -130,7 +131,7 @@ export default function DonationHistoryPage() {
                             <div>
                               <h3 className="text-lg font-semibold text-foreground">{donation.foodName}</h3>
                               <p className="text-sm text-muted-foreground">
-                                {donation.quantity} • {donation.submittedDate}
+                                {portionLabel(donation)} • {donation.submittedDate}
                               </p>
                             </div>
                             <span

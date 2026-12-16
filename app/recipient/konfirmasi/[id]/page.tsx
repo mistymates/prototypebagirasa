@@ -2,17 +2,19 @@
 
 import type React from "react"
 
-import { useState, useRef } from "react"
+import { useEffect, useState, useRef } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Navbar } from "@/components/navbar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
+import { Input } from "@/components/ui/input"
 import { ArrowLeft, Loader2, Star, Camera, AlertCircle } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Link from "next/link"
-import { recipientApi } from "@/lib/api/recipient"
+import { recipientApi, type DonationRequest } from "@/lib/api/recipient"
+import { compressImage } from "@/lib/image"
 import { useAuth } from "@/lib/hooks/use-auth"
 
 export default function ConfirmationPage() {
@@ -26,10 +28,44 @@ export default function ConfirmationPage() {
   const [rating, setRating] = useState(0)
   const [review, setReview] = useState("")
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const [peopleServed, setPeopleServed] = useState("")
+  const [request, setRequest] = useState<DonationRequest | null>(null)
+
+  // Ambil detail permohonan untuk menampilkan porsi yang diterima
+  useEffect(() => {
+    if (!requestId) return
+    recipientApi
+      .listRequests()
+      .then((res) => {
+        const found = (res.data.data ?? []).find((r) => r.id === requestId) ?? null
+        setRequest(found)
+        if (found?.numberOfPeople) setPeopleServed(String(found.numberOfPeople))
+      })
+      .catch(() => {})
+  }, [requestId])
+
+  const handlePhoto = async (file?: File) => {
+    if (!file) return
+    setError("")
+    try {
+      setPhotoPreview(await compressImage(file))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Foto tidak dapat diproses")
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!requestId) return
+    const served = Number(peopleServed)
+    if (!photoPreview) {
+      setError("Unggah foto bukti penyaluran terlebih dahulu.")
+      return
+    }
+    if (!Number.isInteger(served) || served < 1) {
+      setError("Isi jumlah orang yang benar-benar dilayani (minimal 1).")
+      return
+    }
     setIsLoading(true)
     setError("")
 
@@ -37,7 +73,8 @@ export default function ConfirmationPage() {
       await recipientApi.confirmByRequest(requestId, {
         rating,
         review,
-        photoUrl: photoPreview || undefined,
+        photoUrl: photoPreview,
+        peopleServed: served,
       })
       router.push("/recipient/riwayat?success=true")
     } catch (err) {
@@ -60,8 +97,12 @@ export default function ConfirmationPage() {
             Kembali
           </Link>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-daun mb-2">Konfirmasi Penerimaan</h1>
-          <p className="text-muted-foreground mb-8">Konfirmasi bahwa Anda telah menerima donasi makanan</p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] text-daun mb-2">Konfirmasi & Bukti Penyaluran</h1>
+          <p className="text-muted-foreground mb-8">
+            {request
+              ? `${request.foodName} · ${request.portionsRequested} ${request.quantityUnit || "porsi"} dari ${request.donor}`
+              : "Konfirmasi bahwa donasi sudah Anda terima dan salurkan"}
+          </p>
 
           {error && (
             <Alert variant="destructive" className="mb-6">
@@ -72,36 +113,65 @@ export default function ConfirmationPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Detail Penerimaan</CardTitle>
-              <CardDescription>Lengkapi form ini setelah menerima donasi</CardDescription>
+              <CardTitle>Bukti penyaluran</CardTitle>
+              <CardDescription>
+                Foto ini dilihat oleh admin dan donatur sebagai bukti bahwa makanan sampai ke orang yang membutuhkan.
+              </CardDescription>
             </CardHeader>
 
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="space-y-3">
-                  <Label>Foto Makanan yang Diterima *</Label>
-                  <div
-                    className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:bg-secondary transition"
+                  <Label>Foto Bukti Penyaluran *</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Foto saat makanan dibagikan atau diterima oleh orang-orang yang Anda layani.
+                  </p>
+                  <button
+                    type="button"
+                    className="block w-full overflow-hidden rounded-2xl border-2 border-dashed border-border text-center transition hover:border-sage hover:bg-sage-soft/40"
                     onClick={() => fileRef.current?.click()}
                   >
-                    <Camera className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-                    <p className="font-medium text-foreground mb-1">
-                      {photoPreview ? "Foto berhasil diunggah ✓" : "Klik untuk mengambil foto"}
+                    {photoPreview ? (
+                      <span className="relative block">
+                        <img src={photoPreview} alt="Pratinjau bukti penyaluran" className="max-h-80 w-full object-cover" />
+                        <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-daun/85 px-3 py-1 text-sm font-medium text-white">
+                          Ganti foto
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="block p-8">
+                        <Camera className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+                        <span className="block font-medium text-foreground">Ambil atau pilih foto</span>
+                      </span>
+                    )}
+                  </button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => handlePhoto(e.target.files?.[0])}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="peopleServed">Jumlah Orang yang Benar-benar Dilayani *</Label>
+                  <Input
+                    id="peopleServed"
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    step="1"
+                    value={peopleServed}
+                    onChange={(e) => setPeopleServed(e.target.value)}
+                    required
+                  />
+                  {request?.numberOfPeople ? (
+                    <p className="text-xs text-muted-foreground">
+                      Saat mengajukan, Anda menulis {request.numberOfPeople} orang. Isi jumlah sebenarnya.
                     </p>
-                    <input
-                      ref={fileRef}
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0]
-                        if (!file) return
-                        const reader = new FileReader()
-                        reader.onloadend = () => setPhotoPreview(reader.result as string)
-                        reader.readAsDataURL(file)
-                      }}
-                    />
-                  </div>
+                  ) : null}
                 </div>
 
                 <div className="space-y-3">
@@ -149,7 +219,7 @@ export default function ConfirmationPage() {
                         Memproses...
                       </>
                     ) : (
-                      "Konfirmasi Penerimaan"
+                      "Kirim bukti & selesaikan"
                     )}
                   </Button>
                   <Link href="/recipient/permohonan" className="flex-1">

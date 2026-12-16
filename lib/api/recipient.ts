@@ -12,6 +12,25 @@ export interface DonationRequest {
   donorPhone?: string
   donorAddress?: string
   quantity: string
+  quantityUnit?: string
+  portionsTotal?: number
+  portionsRemaining?: number
+  /** Porsi yang diminta penerima pada permohonan ini */
+  portionsRequested: number
+  /** Bukti penyaluran dari penerima */
+  peopleServed?: number
+  proofPhotoUrl?: string
+  proofStatus?: "pending" | "valid" | "invalid"
+  proofNote?: string
+  proofReviewedDate?: string
+  /** Rekam jejak penerima (hanya dikirim untuk admin) */
+  recipientHistory?: {
+    total: number
+    accepted: number
+    completed: number
+    proofValid: number
+    proofInvalid: number
+  }
   status: string
   requestDate: string
   reviewedDate?: string
@@ -41,6 +60,7 @@ export const recipientApi = {
   createRequest: (body: {
     donationId: string
     numberOfPeople: number
+    portionsRequested: number
     reason: string
     deliveryMethod: DeliveryMethod
     deliveryAddress?: string
@@ -55,9 +75,15 @@ export const recipientApi = {
   getDistribution: (id: string) =>
     apiClient.get<ApiResponse<unknown>>(`/recipient/distributions/${id}`),
 
-  confirmDistribution: (id: string, body: { rating?: number; review?: string; photoUrl?: string }) =>
+  confirmDistribution: (
+    id: string,
+    body: { rating?: number; review?: string; photoUrl: string; peopleServed: number },
+  ) =>
     apiClient.put<ApiResponse<unknown>>(`/recipient/distributions/${id}/confirm`, body),
 
-  confirmByRequest: (requestId: string, body: { rating?: number; review?: string; photoUrl?: string }) =>
+  confirmByRequest: (
+    requestId: string,
+    body: { rating?: number; review?: string; photoUrl: string; peopleServed: number },
+  ) =>
     apiClient.put<ApiResponse<unknown>>(`/recipient/requests/${requestId}/confirm`, body),
 }

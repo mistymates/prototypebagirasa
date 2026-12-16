@@ -1,7 +1,8 @@
 import { getSupabase } from "../config/supabase.js"
 import { mapRequest } from "../utils/mappers.js"
 import { ApiError } from "../middleware/errorHandler.js"
-import { createDistribution, updateDistributionStatus } from "./distribution.service.js"
+import { createDistribution, updateDistributionStatus, findDistributionForRequest } from "./distribution.service.js"
+import { refreshDonationStatus } from "./donation.service.js"
 
 export const DELIVERY_METHODS = ["pickup", "delivery"]
 
@@ -62,7 +63,7 @@ async function getRequestRow(supabase, id) {
 
 export async function createRequest(
   recipientId,
-  { donationId, numberOfPeople, reason, deliveryMethod, deliveryAddress, deliveryNotes },
+  { donationId, numberOfPeople, portionsRequested, reason, deliveryMethod, deliveryAddress, deliveryNotes },
 ) {
   const supabase = getSupabase()
 
@@ -81,8 +82,15 @@ export async function createRequest(
   if (donation.status !== "verified") {
     throw new ApiError(400, "Donasi belum diverifikasi admin")
   }
-  if (donation.recipient_id) {
-    throw new ApiError(400, "Donasi ini sudah dialokasikan ke penerima lain")
+  const portions = Number.parseInt(portionsRequested ?? 1, 10)
+  if (!Number.isInteger(portions) || portions < 1) {
+    throw new ApiError(400, "Jumlah porsi yang diminta minimal 1")
+  }
+  if ((donation.portions_remaining ?? 0) <= 0) {
+    throw new ApiError(400, "Porsi donasi ini sudah habis")
+  }
+  if (portions > donation.portions_remaining) {
+    throw new ApiError(400, `Sisa porsi hanya ${donation.portions_remaining}`)
   }
 
   const { data: recipient } = await supabase
@@ -104,6 +112,7 @@ export async function createRequest(
       donation_id: donationId,
       recipient_id: recipientId,
       number_of_people: numberOfPeople || 1,
+      portions_requested: portions,
       reason,
       status: "pending",
       delivery_method: method,
@@ -129,7 +138,32 @@ export async function createRequest(
   return mapRequest(data, donation, donor, recipient)
 }
 
-export async function listRequests({ recipientId, status, deliveryStatus }) {
+/**
+ * Rekam jejak penerima untuk membantu admin menilai permohonan baru:
+ * berapa permohonan, berapa yang selesai, dan hasil penilaian bukti penyaluran.
+ */
+async function loadRecipientHistory(supabase, recipientIds) {
+  const unique = [...new Set(recipientIds.filter(Boolean))]
+  if (!unique.length) return new Map()
+  const { data } = await supabase
+    .from("donation_requests")
+    .select("recipient_id, status, delivery_status, proof_status")
+    .in("recipient_id", unique)
+
+  const map = new Map()
+  for (const r of data || []) {
+    const h = map.get(r.recipient_id) || { total: 0, accepted: 0, completed: 0, proofValid: 0, proofInvalid: 0 }
+    h.total++
+    if (r.status === "accepted") h.accepted++
+    if (r.delivery_status === "completed") h.completed++
+    if (r.proof_status === "valid") h.proofValid++
+    if (r.proof_status === "invalid") h.proofInvalid++
+    map.set(r.recipient_id, h)
+  }
+  return map
+}
+
+export async function listRequests({ recipientId, status, deliveryStatus, withHistory = false }) {
   const supabase = getSupabase()
   let query = supabase
     .from("donation_requests")
@@ -143,7 +177,11 @@ export async function listRequests({ recipientId, status, deliveryStatus }) {
   const { data, error } = await query
   if (error) throw new ApiError(500, error.message)
 
-  return mapRows(supabase, data || [])
+  const rows = await mapRows(supabase, data || [])
+  if (!withHistory) return rows
+
+  const history = await loadRecipientHistory(supabase, rows.map((r) => r.recipientId))
+  return rows.map((r) => ({ ...r, recipientHistory: history.get(r.recipientId) }))
 }
 
 // =============================================================================
@@ -178,62 +216,60 @@ export async function reviewRequest(id, adminId, { approved, rejectionReason }) 
   }
 
   const donation = row.donations
-  if (!donation || donation.status !== "verified") {
-    throw new ApiError(400, "Donasi tidak lagi tersedia untuk dialokasikan")
+
+  // Kurangi sisa porsi + setujui permohonan dalam satu transaksi di database
+  const { data: remaining, error: approveError } = await supabase.rpc("approve_donation_request", {
+    p_request_id: id,
+    p_admin_id: adminId,
+  })
+  if (approveError) {
+    const msg = approveError.message || ""
+    if (msg.includes("NOT_ENOUGH_PORTIONS")) {
+      throw new ApiError(409, `Sisa porsi tidak cukup (tersisa ${donation?.portions_remaining ?? 0}, diminta ${row.portions_requested})`)
+    }
+    if (msg.includes("DONATION_UNAVAILABLE")) throw new ApiError(400, "Donasi tidak lagi tersedia untuk dialokasikan")
+    if (msg.includes("REQUEST_NOT_PENDING")) throw new ApiError(400, "Permohonan ini sudah ditinjau sebelumnya")
+    if (msg.includes("approve_donation_request")) {
+      throw new ApiError(503, "Migrasi sisa porsi belum dijalankan. Jalankan supabase/migration-sisa-porsi.sql")
+    }
+    throw new ApiError(500, msg)
   }
-  if (donation.recipient_id && donation.recipient_id !== row.recipient_id) {
-    throw new ApiError(409, "Donasi ini sudah dialokasikan ke penerima lain")
-  }
 
-  const { error } = await supabase
+  // Permohonan lain yang meminta lebih dari sisa porsi otomatis ditolak
+  const { data: tooLarge } = await supabase
     .from("donation_requests")
-    .update({
-      status: "accepted",
-      delivery_status: "awaiting_donor",
-      rejection_reason: null,
-      reviewed_at: now,
-      reviewed_by: adminId,
-    })
-    .eq("id", id)
-  if (error) throw new ApiError(500, error.message)
-
-  // Kunci donasi ke penerima ini
-  await supabase.from("donations").update({ recipient_id: row.recipient_id }).eq("id", row.donation_id)
-
-  // Permohonan lain untuk donasi yang sama otomatis ditolak
-  await supabase
-    .from("donation_requests")
-    .update({
-      status: "rejected",
-      delivery_status: "rejected",
-      rejection_reason: "Donasi sudah dialokasikan ke penerima lain",
-      reviewed_at: now,
-      reviewed_by: adminId,
-    })
+    .select("id, recipient_id")
     .eq("donation_id", row.donation_id)
     .eq("status", "pending")
-    .neq("id", id)
-
-  // Buat (atau tautkan) record distribusi agar terpantau di dashboard admin
-  const { data: existingDist } = await supabase
-    .from("distributions")
-    .select("id")
-    .eq("donation_id", row.donation_id)
-    .maybeSingle()
-
-  if (existingDist) {
-    await supabase.from("distributions").update({ request_id: id }).eq("id", existingDist.id)
-  } else {
-    try {
-      await createDistribution({ donationId: row.donation_id, requestId: id })
-    } catch (err) {
-      console.error("[reviewRequest] gagal membuat distribusi:", err.message)
+    .gt("portions_requested", remaining)
+  if (tooLarge?.length) {
+    await supabase
+      .from("donation_requests")
+      .update({
+        status: "rejected",
+        delivery_status: "rejected",
+        rejection_reason: remaining > 0 ? `Sisa porsi tidak mencukupi (tersisa ${remaining})` : "Porsi donasi sudah habis",
+        reviewed_at: now,
+        reviewed_by: adminId,
+      })
+      .in("id", tooLarge.map((r) => r.id))
+    for (const r of tooLarge) {
+      await notify(supabase, r.recipient_id, "Permohonan Ditolak", `Porsi ${donation?.food_name ?? "donasi"} tidak lagi mencukupi permohonan Anda.`, "/recipient/permohonan")
     }
   }
 
+  // Setiap penerima punya record distribusi sendiri agar terpantau admin
+  try {
+    await createDistribution({ donationId: row.donation_id, requestId: id })
+  } catch (err) {
+    console.error("[reviewRequest] gagal membuat distribusi:", err.message)
+  }
+  await refreshDonationStatus(row.donation_id)
+
+  const portionsLabel = `${row.portions_requested} ${donation?.quantity_unit || "porsi"}`
   const methodLabel = row.delivery_method === "delivery" ? "dikirim ke alamat penerima" : "diambil sendiri oleh penerima"
-  await notify(supabase, row.recipient_id, "Permohonan Disetujui", `Permohonan ${donation.food_name} disetujui. Donasi akan ${methodLabel}.`, "/recipient/permohonan")
-  await notify(supabase, donation.donor_id, "Permintaan Donasi Baru", `Donasi ${donation.food_name} akan ${methodLabel}. Silakan cek Permintaan Masuk.`, "/donor/permintaan")
+  await notify(supabase, row.recipient_id, "Permohonan Disetujui", `Permohonan ${portionsLabel} ${donation.food_name} disetujui. Donasi akan ${methodLabel}.`, "/recipient/permohonan")
+  await notify(supabase, donation.donor_id, "Permintaan Donasi Baru", `${portionsLabel} ${donation.food_name} akan ${methodLabel}. Silakan cek Permintaan Masuk.`, "/donor/permintaan")
 
   return (await mapRows(supabase, [await getRequestRow(supabase, id)]))[0]
 }
@@ -281,11 +317,7 @@ export async function updateDeliveryStatusByDonor(id, donorId, { deliveryStatus,
 
   // Sinkronkan ke tabel distribusi (dipantau admin)
   if (deliveryStatus !== "ready_for_pickup") {
-    const { data: dist } = await supabase
-      .from("distributions")
-      .select("id, status")
-      .eq("donation_id", row.donation_id)
-      .maybeSingle()
+    const dist = await findDistributionForRequest(row.id, row.donation_id)
     if (dist && dist.status === "pending") {
       await updateDistributionStatus(dist.id, { status: "in-transit" })
     }
@@ -300,6 +332,44 @@ export async function updateDeliveryStatusByDonor(id, donorId, { deliveryStatus,
   }
   const [title, message] = messages[deliveryStatus]
   await notify(supabase, row.recipient_id, title, message, "/recipient/permohonan")
+
+  return (await mapRows(supabase, [await getRequestRow(supabase, id)]))[0]
+}
+
+// =============================================================================
+// BUKTI PENYALURAN (ADMIN)
+// =============================================================================
+
+/** Admin menilai foto bukti penyaluran yang diunggah penerima */
+export async function reviewProof(id, adminId, { valid, note }) {
+  const supabase = getSupabase()
+  const row = await getRequestRow(supabase, id)
+
+  if (!row.proof_photo_url) throw new ApiError(400, "Penerima belum mengunggah bukti penyaluran")
+  if (!valid && !String(note || "").trim()) {
+    throw new ApiError(400, "Tuliskan alasan mengapa bukti tidak sesuai")
+  }
+
+  const { error } = await supabase
+    .from("donation_requests")
+    .update({
+      proof_status: valid ? "valid" : "invalid",
+      proof_note: valid ? null : String(note).trim(),
+      proof_reviewed_at: new Date().toISOString(),
+      proof_reviewed_by: adminId,
+    })
+    .eq("id", id)
+  if (error) throw new ApiError(500, error.message)
+
+  if (!valid) {
+    await notify(
+      supabase,
+      row.recipient_id,
+      "Bukti Penyaluran Tidak Sesuai",
+      `Admin menilai bukti penyaluran ${row.donations?.food_name ?? "donasi"} tidak sesuai: ${String(note).trim()}`,
+      "/recipient/riwayat",
+    )
+  }
 
   return (await mapRows(supabase, [await getRequestRow(supabase, id)]))[0]
 }

@@ -11,6 +11,9 @@ export const adminApi = {
   reviewRequest: (id: string, body: { approved: boolean; rejectionReason?: string }) =>
     apiClient.patch<ApiResponse<DonationRequest>>(`/admin/requests/${id}`, body),
 
+  reviewProof: (id: string, body: { valid: boolean; note?: string }) =>
+    apiClient.patch<ApiResponse<DonationRequest>>(`/admin/requests/${id}/proof`, body),
+
   getDashboard: () =>
     apiClient.get<
       ApiResponse<{

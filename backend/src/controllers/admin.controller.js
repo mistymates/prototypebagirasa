@@ -6,7 +6,17 @@ import * as requestService from "../services/request.service.js"
 
 export async function listRequests(req, res) {
   const { status, deliveryStatus } = req.query
-  const data = await requestService.listRequests({ status, deliveryStatus })
+  const data = await requestService.listRequests({ status, deliveryStatus, withHistory: true })
+  res.json({ success: true, data })
+}
+
+export async function reviewProof(req, res) {
+  const { valid, note } = req.body
+  if (typeof valid !== "boolean") {
+    return res.status(400).json({ success: false, message: "Field valid (boolean) wajib" })
+  }
+  const adminId = req.user.profile?.id ?? null
+  const data = await requestService.reviewProof(req.params.id, adminId, { valid, note })
   res.json({ success: true, data })
 }
 

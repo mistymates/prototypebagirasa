@@ -165,7 +165,7 @@ export default function RequestsPage() {
                               <div>
                                 <h3 className="font-semibold text-lg">{request.foodName}</h3>
                                 <p className="text-sm text-muted-foreground">
-                                  {request.donor} • {request.quantity}
+                                  {request.donor} • {request.portionsRequested} {request.quantityUnit || "porsi"}
                                 </p>
                               </div>
                               <div className="flex flex-wrap justify-end gap-2">
